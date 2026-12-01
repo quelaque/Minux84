@@ -1,4 +1,4 @@
-/* linux84.h - Linux84 SDK public API (version 1, 0.1.4-alpha)
+/* linux84.h - Linux84 SDK public API (version 1, 0.1.5-alpha)
  *
  * A Linux84 app is a relocatable 68000 binary (.l84, made by tools/reloc.py).
  * The kernel loads it into a 16 KB area below the screen, relocates it and calls

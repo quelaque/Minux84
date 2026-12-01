@@ -5,11 +5,11 @@ A small Unix-like desktop operating system for the original 1984 Macintosh
 
 ![Linux84 desktop](docs/img/desk.png)
 
-**Version 0.1.4-alpha**. Download from the [`dist/`](dist) folder:
+**Version 0.1.5-alpha**. Download from the [`dist/`](dist) folder:
 
-* [`linux84-0.1.4-alpha.dsk`](dist/linux84-0.1.4-alpha.dsk): raw 400K floppy image (emulators)
-* [`linux84-0.1.4-alpha.image`](dist/linux84-0.1.4-alpha.image): DiskCopy 4.2 image (writing real floppies)
-* [`linux84-sdk-0.1.4-alpha.zip`](dist/linux84-sdk-0.1.4-alpha.zip): SDK for writing your own apps
+* [`linux84-0.1.5-alpha.dsk`](dist/linux84-0.1.5-alpha.dsk): raw 400K floppy image (emulators)
+* [`linux84-0.1.5-alpha.image`](dist/linux84-0.1.5-alpha.image): DiskCopy 4.2 image (writing real floppies)
+* [`linux84-sdk-0.1.5-alpha.zip`](dist/linux84-sdk-0.1.5-alpha.zip): SDK for writing your own apps
 * [`SHA256SUMS`](dist/SHA256SUMS)
 
 ## About the name
@@ -52,9 +52,9 @@ shell and BASIC in your terminal.
 
 ## Run
 
-* **Emulator:** open `linux84-0.1.4-alpha.dsk` in a 68000 Macintosh emulator
+* **Emulator:** open `linux84-0.1.5-alpha.dsk` in a 68000 Macintosh emulator
   such as Mini vMac. You need your own Macintosh ROM file.
-* **Real Macintosh:** write `linux84-0.1.4-alpha.image` to a 400K floppy with
+* **Real Macintosh:** write `linux84-0.1.5-alpha.image` to a 400K floppy with
   a flux tool (Greaseweazle, FluxEngine) and start the Mac with it inserted.
 
 ## How it boots
@@ -63,12 +63,18 @@ shell and BASIC in your terminal.
 2. `bbVersion` in the boot blocks is `0x4417`. The `0x44` tells the ROM to run
    our boot code instead of looking for a System file.
 3. The boot code places the kernel just below `BufPtr` (the top of memory the
-   ROM has not reserved), above the system heap, then lowers `BufPtr` past it.
-   It reads the kernel with the ROM floppy driver and relocates it.
-4. The kernel keeps using the ROM's event queue (keyboard, mouse) and floppy driver.
+   ROM has not reserved), above the system heap. It reads the kernel and all
+   apps with the ROM floppy driver (`_Read`), relocates the kernel and starts it.
+4. The kernel takes the machine over. It masks interrupts and turns off the
+   VIA interrupts and the floppy motor. From then on it makes **no ROM calls**.
+   It drives the hardware itself:
+   * the keyboard (M0110 protocol on the VIA shift register)
+   * the mouse (quadrature on the SCC DCD inputs and VIA port B)
+   * time (the VIA's 60 Hz VBL and 1 Hz flags)
 
-The boot method follows [Nugget Linux](https://github.com/ActionRetro/nugget-linux),
-which is known to boot on a real Mac Plus.
+The approach follows [Nugget Linux](https://github.com/ActionRetro/nugget-linux),
+which runs on a real Mac Plus. Its keyboard and mouse drivers were the
+reference for the hardware sequences (Linux84's code is its own).
 
 ## Testing
 
@@ -81,10 +87,20 @@ python3 tools/emutest.py build/linux84.dsk shot.png --mem 128 --keys 'ls\nhello\
 
 `make host` builds a test harness that runs the shell and BASIC in your terminal.
 `tools/emutest.py` boots the real disk image on an emulated 68000 (Unicorn,
-`pip install unicorn pillow`). A small fake ROM provides the low-memory
-globals, `_Read`, `_GetOSEvent` and `_SysBeep`. The script types the given keys
-and saves the screen. It checks 128K, 512K and 4 MB layouts and confirms the
-ROM's system heap is never overwritten.
+`pip install unicorn pillow`). It models:
+
+* the ROM at boot: low-memory globals and `_Read`
+* the 6522 VIA, with an M0110 keyboard on its shift register
+* the Z8530 SCC's DCD latch, with a quadrature mouse
+* the IWM
+
+It types keys, moves and clicks the mouse, and saves the screen. The run fails
+if any of these happens:
+
+* any other ROM call
+* a misaligned word/long access
+* a write to the ROM's heap, stack or reserved memory
+* a mismatch between the kernel's mouse position and the mouse
 
 ## Status
 
@@ -109,10 +125,12 @@ History:
   mouse event then crashed the ROM's interrupt handler. The kernel now calls
   `_InitEvents` itself. The 8K below `BufPtr` (the ROM's stack at boot) is left
   alone. The crash screen shows all registers.
-* **0.1.4**: 0.1.3 crashed inside `_InitEvents` (stage `5A06D`, ApplZone
-  `FFFFFFFF`). InitEvents allocates with NewPtr in `TheZone`, and at boot the
-  application heap does not exist yet. The kernel now points `TheZone` at the
-  system heap for the call.
+* **0.1.4**: still crashed inside `_InitEvents`, at the same ROM address.
+  Each fix to the ROM event setup was a guess about undocumented ROM state.
+* **0.1.5**: a change of approach, following Nugget Linux. The ROM is used only
+  to read the disk at boot. After that the kernel masks interrupts and drives
+  the keyboard, mouse and timing itself, from documented hardware protocols.
+  The emulator test now models that hardware rather than ROM calls.
 
 If it still crashes, Linux84 shows its own crash screen in place of a Sad Mac:
 
@@ -123,8 +141,8 @@ If it still crashes, Linux84 shows its own crash screen in place of a Sad Mac:
 | 3 | D7, A0–A5 |
 | 4 | A6, vector number, then the CPU exception frame |
 
-Stages: `2` loader, `3` relocating, `4xxx` kernel step, `5Axxx` inside ROM trap
-`Axxx`, `E` not enough memory, `D000xxxx` disk read error. For an address error
+Stages: `2` loader, `3` relocating, `4xxx` kernel step (`4001` = taking over the
+machine), `E` not enough memory, `D000xxxx` disk read error. For an address error
 (vector 3), the frame is: status word, access address, instruction, SR, PC.
 The `crashtest` command shows this screen on purpose.
 

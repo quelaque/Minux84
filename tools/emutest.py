@@ -1,67 +1,212 @@
 #!/usr/bin/env python3
-"""Boot a Linux84 floppy image on an emulated 68000 (Unicorn) with a fake
-Macintosh ROM: low-memory globals, _Read (.Sony), _GetOSEvent and _SysBeep
-are emulated. Types the given keystrokes and saves the screen as a PNG.
-This tests the boot blocks, the relocation and the kernel on real 68000
-code. It is not a full Macintosh emulator (no VIA, no IWM, no real ROM).
+"""Boot a Linux84 floppy image on an emulated 68000 (Unicorn) and save the
+screen as a PNG.
 
-usage: emutest.py disk.dsk out.png [--mem 128|512|4096] [--keys "ls\\n..."]"""
-import argparse, struct, sys
-from unicorn import Uc, UC_ARCH_M68K, UC_MODE_BIG_ENDIAN, UC_HOOK_INTR, UcError
+What is modelled:
+  * the ROM only as far as Linux84 uses it: the low-memory globals at boot and
+    _Read (the .Sony driver). Any other A-line trap is an error, and so is any
+    ROM call after the kernel has masked interrupts.
+  * the hardware the kernel drives itself: the 6522 VIA (IFR/IER rules, the
+    shift register modes, VBL and one-second flags, port B), an M0110 keyboard
+    on the shift register, a quadrature mouse on the SCC DCD inputs and VIA
+    port B, and the IWM (motor-off access).
+  * 68000 alignment: a word or long access at an odd address is an error
+    (Sad Mac 0F0002 on a real machine).
+
+It is not a full Macintosh emulator; use it to catch our own mistakes before
+trying Mini vMac, MAME or real hardware.
+
+usage: emutest.py disk.dsk out.png [--mem 128|512|4096] [--keys "ls\\n..."]
+  keys: text to type; "\\n" is Return. "@x,y>x2,y2;" moves the mouse to x,y,
+  presses the button, drags to x2,y2 and releases."""
+import argparse, re, struct, sys
+from unicorn import (Uc, UC_ARCH_M68K, UC_MODE_BIG_ENDIAN, UC_HOOK_INTR, UcError,
+                     UC_HOOK_MEM_READ, UC_HOOK_MEM_WRITE)
 from unicorn.m68k_const import *
 
 ap = argparse.ArgumentParser()
 ap.add_argument("disk"); ap.add_argument("png")
 ap.add_argument("--mem", type=int, default=128)
 ap.add_argument("--keys", default="")
-ap.add_argument("--slices", type=int, default=4000)
+ap.add_argument("--slices", type=int, default=6000)
 ap.add_argument("--fast", action="store_true", help="skip the odd-address check")
+ap.add_argument("--elf", default="build/kernel.elf", help="kernel ELF, to check the kernel's own mouse position")
 a = ap.parse_args()
 disk = open(a.disk, "rb").read()
-import re
-keys = []
+
+# ---- input script ---------------------------------------------------------
+KMAP = "asdfhgzxc\0vbqweryt123465=97-80]ou[ip\rlj'k;\\,/nm.\t `\b"
+KMAPS = "ASDFHGZXC\0VBQWERYT!@#$^%+(&_*)}OU{IP\rLJ\"K:|<?NM>\t ~\b"
+script = []
 for tok in re.split(r"(@\d+,\d+(?:>\d+,\d+)?;)", a.keys.encode().decode("unicode_escape")):
     m = re.match(r"@(\d+),(\d+)(?:>(\d+),(\d+))?;", tok)
     if m:
         x, y = int(m[1]), int(m[2]); x2, y2 = int(m[3] or x), int(m[4] or y)
-        keys.append(("down", x, y)); keys.append(("move", x2, y2)); keys.append(("up", x2, y2))
-    else:
-        keys += list(tok)
+        script += [("goto", x, y), ("button", 1), ("goto", x2, y2), ("button", 0)]
+        continue
+    for ch in tok:
+        ch = "\r" if ch == "\n" else ch
+        if ch in KMAP:
+            code = KMAP.index(ch); script += [("key", code << 1 | 1), ("key", code << 1 | 0x81)]
+        elif ch in KMAPS:
+            code = KMAPS.index(ch)
+            script += [("key", 0x38 << 1 | 1), ("key", code << 1 | 1), ("key", code << 1 | 0x81), ("key", 0x38 << 1 | 0x81)]
+        else:
+            sys.exit("can't type %r" % ch)
 
+# ---- machine --------------------------------------------------------------
 RAM = a.mem * 1024
-SCREEN = RAM - 0x5900               # main screen buffer, as on the real Macs
+SCREEN = RAM - 0x5900
 mu = Uc(UC_ARCH_M68K, UC_MODE_BIG_ENDIAN)
 mu.ctl_set_cpu_model(UC_CPU_M68K_M68000)
 mu.mem_map(0, max(RAM, 0x100000))
-mu.mem_map(0x400000, 0x20000)       # fake ROM (reset vector for reboot)
+mu.mem_map(0x400000, 0x20000)                      # ROM (reset vector for reboot)
 w32 = lambda ad, v: mu.mem_write(ad, struct.pack(">I", v & 0xFFFFFFFF))
 w16 = lambda ad, v: mu.mem_write(ad, struct.pack(">H", v & 0xFFFF))
 r32 = lambda ad: struct.unpack(">I", mu.mem_read(ad, 4))[0]
 r16 = lambda ad: struct.unpack(">H", mu.mem_read(ad, 2))[0]
 w32(0x108, RAM); w32(0x824, SCREEN); w16(0x210, 1); w32(0x16A, 0); w32(0x20C, 3_900_000_000)
-w16(0x830, 120); w16(0x832, 300); mu.mem_write(0x172, b"\x80")
-# the ROM leaves a heap of junk in low memory; mark it so overwrites show up
+w16(0x830, 171); w16(0x832, 256)                    # Mouse (v, h) as the ROM left it
 SYSHEAP_END = 0x5800 if RAM <= 0x20000 else 0x40000
-mu.mem_write(0x1000, b"\xA5" * (SYSHEAP_END - 0x1000))
-w32(0x2A6, 0x1400); w32(0x1400, SYSHEAP_END)       # SysZone, its bkLim
-w32(0x2AA, 0xFFFFFFFF); w32(0x118, 0xFFFFFFFF)     # at boot: no application heap yet, TheZone unset
-# ROM-owned memory between BufPtr and the screen (e.g. driver variables)
-RESERVED = 0x800
+mu.mem_write(0x1000, b"\xA5" * (SYSHEAP_END - 0x1000))   # ROM's system heap: must survive
+w32(0x2A6, 0x1400); w32(0x1400, SYSHEAP_END)        # SysZone, its bkLim
+w32(0x2AA, 0xFFFFFFFF); w32(0x118, 0xFFFFFFFF)      # no application heap at boot
+RESERVED = 0x800                                     # ROM-owned memory above BufPtr
 BUFPTR = SCREEN - RESERVED
 mu.mem_write(BUFPTR, b"\x5A" * RESERVED); w32(0x10C, BUFPTR)
-# the ROM's own stack sits just below BufPtr when it calls the boot code;
-# its deeper frames (and anything it left there) must survive
-ROMSTACK = BUFPTR - 0x100
+ROMSTACK = BUFPTR - 0x100                            # the ROM's stack when it calls us
 mu.mem_write(BUFPTR - 0x2000, b"\x3C" * (0x2000 - 0x100))
 bootbuf = 0x200000 if RAM >= 0x400000 else 0x4000
 mu.mem_write(bootbuf, disk[:1024])
 assert disk[:2] == b"LK" and disk[6] == 0x44, "boot blocks not executable"
-stats = {"reads": 0, "events": 0, "idle": 0, "beeps": 0, "initevents": 0}
-state = {"stop": None}
 
+st = {"stop": None, "reads": 0, "slice": 0, "takeover": False, "motoroff": False,
+      "kbd_cmds": 0, "exceptions": 0, "idle_from": None}
+
+# ---- VIA + keyboard ---------------------------------------------------------
+via = {"ifr": 0, "ier": 0x7F, "acr": 0, "sr": 0, "kbd_reply": None, "kbd_due": None, "shift_in": False}
+mouse = {"x": 256, "y": 171, "x1": 0, "x2": 0, "y1": 0, "y2": 0, "btn": 0, "sx": 0, "sy": 0}
+
+def via_ifr():
+    f = via["ifr"] & 0x7F
+    return f | (0x80 if f & via["ier"] & 0x7F else 0)
+
+def kbd_command(cmd):
+    st["kbd_cmds"] += 1
+    if cmd == 0x16:   reply = 0x0B                      # Model
+    elif cmd in (0x10, 0x14):                           # Inquiry / Instant
+        reply = None
+        if script and script[0][0] == "key":
+            reply = script.pop(0)[1]
+        if reply is None:
+            reply = 0x7B                                # nothing to report (after 1/4 s)
+    else:
+        reply = 0x7B
+    via["kbd_reply"] = reply
+
+def via_read(uc, off, size, _):
+    reg = (off - 0x1FE) >> 9
+    if reg == 0:                                         # ORB: button, X2, Y2
+        return (0 if mouse["btn"] else 0x08) | (0x10 if mouse["x2"] else 0) | (0x20 if mouse["y2"] else 0) | 0x80
+    if reg == 10:                                        # SR: reading clears the flag
+        via["ifr"] &= ~0x04
+        v = via["sr"]
+        if via["acr"] & 0x1C == 0x0C and via["kbd_reply"] is not None and not via["shift_in"]:
+            via["shift_in"] = True                       # starts the shift-in
+            via["kbd_due"] = st["slice"] + (1 if via["kbd_reply"] != 0x7B else 3)
+        return v
+    if reg == 11: return via["acr"]
+    if reg == 13: return via_ifr()
+    if reg == 14: return via["ier"] | 0x80
+    return 0
+
+def via_write(uc, off, size, value, _):
+    reg = (off - 0x1FE) >> 9
+    if reg == 10:                                        # SR: writing clears the flag
+        via["ifr"] &= ~0x04
+        via["sr"] = value
+        mode = via["acr"] & 0x1C
+        if mode == 0x1C:                                 # shift out under the keyboard clock
+            via["shift_in"] = False
+            kbd_command(value)
+            via["out_due"] = st["slice"] + 1
+        elif mode == 0x18:                               # shift out under phi2: done at once
+            via["ifr"] |= 0x04
+    elif reg == 11: via["acr"] = value
+    elif reg == 13: via["ifr"] &= ~(value & 0x7F)
+    elif reg == 14:
+        if value & 0x80: via["ier"] |= value & 0x7F
+        else: via["ier"] &= ~value & 0x7F
+
+def via_tick():
+    s = st["slice"]
+    via["ifr"] |= 0x02                                   # VBL
+    if s % 60 == 0: via["ifr"] |= 0x01                   # one second
+    if via.get("out_due") is not None and s >= via["out_due"]:
+        via["out_due"] = None; via["ifr"] |= 0x04        # command shifted out
+    if via["kbd_due"] is not None and s >= via["kbd_due"]:
+        via["kbd_due"] = None; via["sr"] = via["kbd_reply"]; via["kbd_reply"] = None
+        via["shift_in"] = False; via["ifr"] |= 0x04      # reply shifted in
+
+# ---- mouse on SCC DCD + VIA port B -------------------------------------------
+def mouse_step():
+    """Move one quadrature step toward the script's goto target."""
+    if not script or script[0][0] not in ("goto", "button"): return
+    item = script[0]
+    if item[0] == "button":
+        if mouse.get("held", 0) < 4: mouse["held"] = mouse.get("held", 0) + 1; return
+        mouse["held"] = 0; mouse["btn"] = item[1]; script.pop(0); return
+    _, tx, ty = item
+    if mouse["x"] != tx:                                 # X1 changes; X2 gives direction
+        d = 1 if tx > mouse["x"] else -1
+        mouse["x1"] ^= 1; mouse["x2"] = mouse["x1"] ^ 1 if d > 0 else mouse["x1"]
+        mouse["x"] += d
+    elif mouse["y"] != ty:
+        d = 1 if ty > mouse["y"] else -1
+        mouse["y1"] ^= 1; mouse["y2"] = mouse["y1"] if d > 0 else mouse["y1"] ^ 1
+        mouse["y"] += d
+    else:
+        script.pop(0)
+
+# Z8530: writes to a control port alternate between the register pointer (in
+# WR0) and the register it points at. RR0's DCD bit is latched while DCD's
+# interrupt is enabled (WR15 bit 3, as the ROM leaves it) until "reset
+# ext/status" (WR0 = 0x10); otherwise it shows the pin as it is.
+scc = {c: {"ptr": 0, "wr15": 0x08, "latched": None} for c in (0, 2)}
+scc_reads = {"n": 0}
+def scc_live(ctl): return mouse["x1"] if ctl == 2 else mouse["y1"]
+def scc_read(uc, off, size, _):
+    ctl = off - 0xFF8
+    if ctl in (0, 2):
+        scc_reads["n"] += 1
+        if scc_reads["n"] % 4 == 0: mouse_step()       # the kernel sees each step
+        c = scc[ctl]; c["ptr"] = 0
+        if c["wr15"] & 0x08:
+            if c["latched"] is None: c["latched"] = scc_live(ctl)
+            dcd = c["latched"]
+        else:
+            dcd = scc_live(ctl)
+        return 0x04 | (0x08 if dcd else 0)
+    return 0
+def scc_write(uc, off, size, value, _):
+    ctl = off - 0xFF9
+    if ctl not in (0, 2): return
+    c = scc[ctl]
+    if c["ptr"] == 0:
+        if value & 0x38 == 0x10: c["latched"] = None   # reset ext/status interrupts
+        if value & 0x38 == 0x08: c["ptr"] = (value & 0x07) | 8; return  # point high: WR8-15
+        if value & 0x07: c["ptr"] = value & 0x07
+        return
+    if c["ptr"] == 15: c["wr15"] = value; c["latched"] = None
+    c["ptr"] = 0
+
+def iwm_read(uc, off, size, _):
+    if (off - 0x1FF) >> 9 == 8: st["motoroff"] = True
+    return 0
+
+# ---- traps and exceptions ----------------------------------------------------
 def trap(uc, intno, _):
     pc = uc.reg_read(UC_M68K_REG_PC)
-    # Unicorn reports the A-line exception after the instruction; find it
     for cand in (pc, pc - 2):
         op = r16(cand)
         if op & 0xF000 == 0xA000: break
@@ -71,91 +216,98 @@ def trap(uc, intno, _):
         sp = uc.reg_read(UC_M68K_REG_A7) - 6
         w16(sp, uc.reg_read(UC_M68K_REG_SR)); w32(sp + 2, at)
         uc.reg_write(UC_M68K_REG_A7, sp); uc.reg_write(UC_M68K_REG_SR, 0x2700)
-        uc.reg_write(UC_M68K_REG_PC, r32(intno * 4)); stats["exceptions"] = stats.get("exceptions", 0) + 1
+        uc.reg_write(UC_M68K_REG_PC, r32(intno * 4)); st["exceptions"] += 1
         return
+    if st["takeover"]:
+        st["stop"] = "ROM call 0x%04x after the kernel took over (pc 0x%x)" % (op, cand); uc.emu_stop(); return
     a0 = uc.reg_read(UC_M68K_REG_A0)
+    if op != 0xA002:
+        st["stop"] = "ROM call 0x%04x at 0x%x: Linux84 should only use _Read" % (op, cand); uc.emu_stop(); return
     if a0 & 1:
-        state["stop"] = "ADDRESS ERROR: trap 0x%04x given odd record at 0x%x (pc 0x%x)" % (op, a0, cand); uc.emu_stop(); return
-    if op == 0xA002:                                  # _Read
-        assert SYSHEAP_END <= a0 or a0 < 0x1000 or True
-        buf, cnt, off = r32(a0 + 32), r32(a0 + 36), r32(a0 + 46)
-        if r16(a0 + 24) != 0xFFFB or off + cnt > len(disk):
-            uc.reg_write(UC_M68K_REG_D0, 0xFFFFFFCE)  # ioErr
-        else:
-            if SYSHEAP_END > buf: state["stop"] = "_Read into system heap at 0x%x" % buf
-            uc.mem_write(buf, disk[off:off + cnt]); w32(a0 + 40, cnt); w16(a0 + 16, 0)
-            uc.reg_write(UC_M68K_REG_D0, 0); stats["reads"] += 1
-    elif op == 0xA06D:                                # _InitEvents: NewPtr in TheZone
-        if r32(0x118) != r32(0x2A6):
-            state["stop"] = "_InitEvents with TheZone=0x%x (not SysZone) - real ROM crashes in NewPtr" % r32(0x118)
-            uc.emu_stop(); return
-        stats["initevents"] += 1
-    elif op == 0xA031:                                # _GetOSEvent
-        stats["events"] += 1
-        if keys and not stats["initevents"]:
-            # boot code with bbVersion 0x44xx replaces the ROM's, which is what
-            # normally sets up the event queue: a key press would crash the ROM
-            state["stop"] = "event queue not initialized (no _InitEvents) - real ROM crashes in the keyboard interrupt"
-            uc.emu_stop(); return
-        w32(0x16A, r32(0x16A) + 1)
-        if keys and stats["events"] % 3 == 0:
-            k = keys.pop(0)
-            if isinstance(k, tuple):
-                act, x, y = k
-                w16(0x830, y); w16(0x832, x); w32(0x828, (y << 16) | x)
-                if act == "down":
-                    mu.mem_write(0x172, b"\x00")
-                    mu.mem_write(a0, struct.pack(">HIIhhH", 1, 0, r32(0x16A), y, x, 0)); uc.reg_write(UC_M68K_REG_D0, 0)
-                elif act == "up":
-                    mu.mem_write(0x172, b"\x80")
-                    mu.mem_write(a0, struct.pack(">HIIhhH", 2, 0, r32(0x16A), y, x, 0)); uc.reg_write(UC_M68K_REG_D0, 0)
-                else:
-                    uc.reg_write(UC_M68K_REG_D0, 0xFFFFFFFF)
-            else:
-                ch = ord(k); ch = 13 if ch == 10 else ch
-                mu.mem_write(a0, struct.pack(">HIIhhH", 3, ch, r32(0x16A), 0, 0, 0))
-                uc.reg_write(UC_M68K_REG_D0, 0)
-        else:
-            uc.reg_write(UC_M68K_REG_D0, 0xFFFFFFFF)
-            if not keys:
-                stats["idle"] += 1
-                if stats["idle"] > 400: state["stop"] = "idle"; uc.emu_stop()
-    elif op == 0xA9C8:                                # _SysBeep (pascal: pops a word)
-        uc.reg_write(UC_M68K_REG_A7, uc.reg_read(UC_M68K_REG_A7) + 2); stats["beeps"] += 1
+        st["stop"] = "_Read given an odd parameter block 0x%x" % a0; uc.emu_stop(); return
+    buf, cnt, off = r32(a0 + 32), r32(a0 + 36), r32(a0 + 46)
+    if r16(a0 + 24) != 0xFFFB or off + cnt > len(disk) or cnt % 512 or off % 512:
+        w16(a0 + 16, 0xFFCE); uc.reg_write(UC_M68K_REG_D0, 0xFFFFFFCE)
     else:
-        state["stop"] = "unknown trap 0x%04x at 0x%x" % (op, cand); uc.emu_stop(); return
+        if buf < SYSHEAP_END or buf + cnt > BUFPTR - 0x100 and buf < SCREEN:
+            st["stop"] = "_Read into ROM memory at 0x%x" % buf
+        uc.mem_write(buf, disk[off:off + cnt]); w32(a0 + 40, cnt); w16(a0 + 16, 0)
+        uc.reg_write(UC_M68K_REG_D0, 0); st["reads"] += 1
     uc.reg_write(UC_M68K_REG_PC, cand + 2)
 
-mu.hook_add(UC_HOOK_INTR, trap)
-
-# the 68000 raises an address error (Sad Mac 0F0002) on word/long access at
-# an odd address; Unicorn does not, so check every access here
-from unicorn import UC_HOOK_MEM_READ, UC_HOOK_MEM_WRITE, UC_HOOK_MEM_FETCH
 def align(uc, access, addr, size, value, _):
-    if size > 1 and addr & 1 and not state["stop"]:
-        state["stop"] = "ADDRESS ERROR: %d-byte access at odd address 0x%x (pc 0x%x)" % (size, addr, uc.reg_read(UC_M68K_REG_PC))
+    if size > 1 and addr & 1 and not st["stop"]:
+        st["stop"] = "ADDRESS ERROR: %d-byte access at odd address 0x%x (pc 0x%x)" % (size, addr, uc.reg_read(UC_M68K_REG_PC))
         uc.emu_stop()
+
+mu.hook_add(UC_HOOK_INTR, trap)
 if not a.fast:
     mu.hook_add(UC_HOOK_MEM_READ | UC_HOOK_MEM_WRITE, align)
+mu.mmio_map(0xEFE000, 0x2000, via_read, None, via_write, None)
+mu.mmio_map(0x9FF000, 0x1000, scc_read, None, lambda *x: None, None)
+mu.mmio_map(0xBFF000, 0x1000, lambda *x: 0, None, scc_write, None)
+mu.mmio_map(0xDFE000, 0x2000, iwm_read, None, lambda *x: None, None)
+
 mu.reg_write(UC_M68K_REG_A7, ROMSTACK)
 mu.reg_write(UC_M68K_REG_SR, 0x2000)
 pc = bootbuf + 2
 for i in range(a.slices):
+    st["slice"] = i
+    via_tick()
     try:
         mu.emu_start(pc, 0xFFFFFFFF, count=20000)
     except UcError as e:
-        state["stop"] = "CPU error %s at 0x%x" % (e, mu.reg_read(UC_M68K_REG_PC)); break
+        st["stop"] = "CPU error %s at 0x%x" % (e, mu.reg_read(UC_M68K_REG_PC)); break
     pc = mu.reg_read(UC_M68K_REG_PC)
-    w32(0x16A, r32(0x16A) + 1)
-    if state["stop"]: break
+    if not st["takeover"] and mu.reg_read(UC_M68K_REG_SR) & 0x0700 == 0x0700 and via["ier"] == 0:
+        st["takeover"] = True
+    if st["stop"]: break
+    if not script:
+        if st["idle_from"] is None: st["idle_from"] = i
+        elif i - st["idle_from"] > 300: st["stop"] = "idle"; break
+
+def elf_symbols(path):
+    d = open(path, "rb").read()
+    shoff, = struct.unpack_from(">I", d, 0x20); shentsize, shnum, _ = struct.unpack_from(">HHH", d, 0x2E)
+    secs = [struct.unpack_from(">10I", d, shoff + i * shentsize) for i in range(shnum)]
+    syms = {}
+    for sh in secs:
+        if sh[1] != 2: continue                           # SHT_SYMTAB
+        strtab = secs[sh[6]]
+        for i in range(sh[5] // 16):
+            name, value = struct.unpack_from(">II", d, sh[4] + i * 16)
+            n = d[strtab[4] + name:d.index(b"\0", strtab[4] + name)].decode()
+            syms[n] = value
+    return syms
+
+mouse_ok = None
+try:
+    syms = elf_symbols(a.elf)
+    bb = disk[:1024]; i = bb.find(struct.pack(">I", 0x12000))   # aoff, then alen
+    alen, = struct.unpack_from(">I", bb, i + 4)
+    base = r32(0x10C) + alen + 1024                       # BufPtr = app section, then the loader
+    kx, ky = struct.unpack(">hh", mu.mem_read(base + syms["mouse_x"], 2) + mu.mem_read(base + syms["mouse_y"], 2))
+    mouse_ok = (kx, ky) == (mouse["x"], mouse["y"])
+except (OSError, KeyError, struct.error) as e:
+    print("(mouse position not checked: %s)" % e)
+
 fb = bytes(mu.mem_read(SCREEN, 64 * 342))
 from PIL import Image
 Image.frombytes("1", (512, 342), bytes(b ^ 0xFF for b in fb)).save(a.png)
-w32(0x1400, 0xA5A5A5A5)                              # our own bkLim marker
 heap = bytes(mu.mem_read(0x1000, SYSHEAP_END - 0x1000))
-if bootbuf < SYSHEAP_END: heap = heap[:bootbuf - 0x1000] + heap[bootbuf - 0x1000 + 1024:]
-print("TheZone restored:", r32(0x118) == 0xFFFFFFFF)
-print("system heap untouched:", heap.count(0xA5) == len(heap))
-print("ROM stack area below BufPtr untouched:", bytes(mu.mem_read(BUFPTR - 0x2000, 0x1F00)).count(0x3C) == 0x1F00)
-print("ROM area above BufPtr untouched:", bytes(mu.mem_read(BUFPTR, RESERVED)).count(0x5A) == RESERVED)
-print("RAM %dK  screen 0x%x  stop: %s  pc 0x%x  %s" % (a.mem, SCREEN, state["stop"], pc, stats))
+ours = lambda ad: 0x1400 <= ad < 0x1404 or bootbuf <= ad < bootbuf + 1024   # written by this script
+changed = [0x1000 + i for i, v in enumerate(heap) if v != 0xA5 and not ours(0x1000 + i)]
+checks = {
+    "system heap untouched": not changed,
+    "ROM stack below BufPtr untouched": bytes(mu.mem_read(BUFPTR - 0x2000, 0x1F00)).count(0x3C) == 0x1F00,
+    "ROM memory above BufPtr untouched": bytes(mu.mem_read(BUFPTR, RESERVED)).count(0x5A) == RESERVED,
+    "kernel took over (SR 2700, VIA IER off)": st["takeover"],
+    "floppy motor switched off": st["motoroff"],
+    "all input consumed": not script,
+    "kernel's mouse position matches the mouse": mouse_ok is not False,
+}
+for k, v in checks.items():
+    print(("ok   " if v else "FAIL ") + k)
+print("RAM %dK  stop: %s  pc 0x%x  reads %d  keyboard commands %d  exceptions %d"
+      % (a.mem, st["stop"], pc, st["reads"], st["kbd_cmds"], st["exceptions"]))
+sys.exit(0 if st["stop"] == "idle" and all(checks.values()) else 1)

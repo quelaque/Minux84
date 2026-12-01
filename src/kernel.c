@@ -1,6 +1,7 @@
-/* Linux84 0.1.4-alpha - a tiny Unix-like desktop OS for the 1984 Macintosh
- * (MC68000, 128K RAM, 400K floppy). Bare metal; uses only the Mac ROM event
- * queue and floppy driver. Build with -DHOST for a terminal test harness. */
+/* Linux84 0.1.5-alpha - a tiny Unix-like desktop OS for the 1984 Macintosh
+ * (MC68000, 128K RAM, 400K floppy). Bare metal: the boot loader uses the ROM
+ * floppy driver to load everything, then the kernel takes the machine over
+ * and drives the VIA, SCC and screen itself. -DHOST: terminal test harness. */
 #ifdef HOST
 #include <stdio.h>
 #include <stdlib.h>
@@ -22,22 +23,25 @@ static void host_shot(void){ const char*p=getenv("L84SHOT"); if(!p)return; FILE*
 #define TIMEG ((u32)time(0)+2082844800u)
 #define MEMTOP (131072u)
 #define BOOTDRV 1
-static const u32 l84_appdir_off=0x12000;
+static const u8 *appstore;  /* set from the disk image in main() */
+#define APPSTORE appstore
 #else
 void *memcpy(void*,const void*,unsigned long); void *memset(void*,int,unsigned long);
+/* After start-up the kernel owns the machine: no ROM calls, interrupts off.
+   Time, keyboard and mouse come from polling the VIA and SCC (see hw_poll). */
+static short mouse_x, mouse_y; static u32 hw_ticks, hw_secs, clock0;
 #define SCRBASE (*(u8**)0x824)
-#define MOUSEV  (*(volatile short*)0x830)
-#define MOUSEH  (*(volatile short*)0x832)
-#define TICKS   (*(volatile u32*)0x16A)
-#define TIMEG   (*(volatile u32*)0x20C)
+#define MOUSEV  mouse_y
+#define MOUSEH  mouse_x
+#define TICKS   hw_ticks
+#define TIMEG   (clock0+hw_secs)
 #define MEMTOP  (*(volatile u32*)0x108)
-#define BOOTDRV (*(volatile short*)0x210)
 extern char __bss_end[], _start[];
-extern const u32 l84_appdir_off; extern u32 l84_appbase;
+extern u32 l84_appbase, l84_appstore;
+#define APPSTORE ((const u8*)l84_appstore)
 #endif
 #define W 512
 #define H 342
-#define APPDIR_OFF l84_appdir_off
 /* apps run in the 16K area the boot loader set aside (see src/boot.S) */
 #ifdef HOST
 #define APPBASE 0
@@ -50,9 +54,9 @@ static int scmp(const char*a,const char*b){while(*a&&*a==*b){a++;b++;}return (u8
 static void scpy(char*d,const char*s,int max){int i=0;while(s[i]&&i<max-1){d[i]=s[i];i++;}d[i]=0;}
 static int sicmp(const char*a,const char*b){for(;;){char x=*a++,y=*b++;if(x>='A'&&x<='Z')x+=32;if(y>='A'&&y<='Z')y+=32;if(x!=y)return 1;if(!x)return 0;}}
 
-/* ---------------- ROM traps ---------------- */
+/* ---------------- hardware ---------------- */
 /* progress code shown by the boot loader's crash screen (it lives at base-16):
- * 4xyz = kernel step xyz, 5Axxx = inside ROM trap Axxx                    */
+ * 4xyz = kernel step xyz                                                  */
 #ifdef HOST
 static u32 hoststage; static u32 *stagep=&hoststage;
 #else
@@ -60,43 +64,127 @@ static u32 hoststage; static u32 *stagep=&hoststage;
 #endif
 static u32 step;
 static void setstep(u32 s){ step=s; *stagep=s; }
-typedef struct { u16 what; u32 message; u32 when; short v,h; u16 mods; } __attribute__((packed)) Event;
+typedef struct { u16 what; u32 message; u32 when; short v,h; u16 mods; } Event;
+static void sysbeep(void);
 #ifdef HOST
 static int get_event(Event *e){ int c=getchar(); if(c==EOF) exit(0); e->what=3; e->message=(c=='\n')?'\r':c; e->mods=0; return 1; }
-static int disk_read(u32 off,u32 len,void*buf){ const char*p=getenv("L84DISK"); FILE*f=fopen(p?p:"build/linux84.dsk","rb"); if(!f)return -1; fseek(f,off,0); if(fread(buf,1,len,f)){} fclose(f); return 0; }
-static void sysbeep(void){}
 static int button_down(void){return 0;}
+static void hw_poll(void){}
 #else
-static void init_events(void){
-  *stagep=0x5A06D;
-  /* InitEvents allocates the queue with NewPtr in TheZone. At boot the
-     application heap is not set up yet (ApplZone = -1), so use the system heap. */
-  volatile u32 *thezone=(volatile u32*)0x118, *syszone=(volatile u32*)0x2A6;
-  u32 old=*thezone; *thezone=*syszone;
-  asm volatile("moveq #20,%%d0\n\t.short 0xA06D" ::: "d0","d1","d2","a0","a1","memory","cc");  /* _InitEvents */
-  *thezone=old;
-  *stagep=step;
+/* Hardware of the 128K/512K/Plus, from Inside Macintosh III and the Guide to
+ * the Macintosh Family Hardware; the keyboard and mouse sequences follow the
+ * Nugget Linux drivers, which run on a real Mac Plus.                     */
+#define VIA(n)    (*(volatile u8*)(0xEFE1FE + ((n)<<9)))
+#define V_ORB 0
+#define V_SR  10
+#define V_ACR 11
+#define V_IFR 13
+#define V_IER 14
+#define IFR_CA2 0x01    /* one-second tick (RTC) */
+#define IFR_CA1 0x02    /* vertical blanking, 60.15 Hz */
+#define IFR_SR  0x04    /* keyboard shift register */
+#define SCC_RD(o) (*(volatile u8*)(0x9FFFF8+(o)))
+#define SCC_WR(o) (*(volatile u8*)(0xBFFFF9+(o)))
+#define SCC_B_CTL 0
+#define SCC_A_CTL 2
+#define IWM(n)    (*(volatile u8*)(0xDFE1FF + ((n)<<9)))
+
+#define EQN 16
+static Event evq[EQN]; static int eqh, eqt;
+static void post(u16 what,u32 msg,u16 mods){
+  int n=(eqt+1)%EQN; if(n==eqh) return;
+  evq[eqt].what=what; evq[eqt].message=msg; evq[eqt].when=hw_ticks;
+  evq[eqt].h=mouse_x; evq[eqt].v=mouse_y; evq[eqt].mods=mods; eqt=n;
+}
+
+/* keyboard: M0110 protocol on the VIA shift register */
+static const char kmap[64]  = "asdfhgzxc\0vbqweryt123465=97-80]ou[ip\rlj'k;\\,/nm.\t `\b\r";
+static const char kmapS[64] = "ASDFHGZXC\0VBQWERYT!@#$^%+(&_*)}OU{IP\rLJ\"K:|<?NM>\t ~\b\r";
+static u8 kstate, klast, kpadn, kshift, kcaps, kcmd, krepc; static u32 kact, krept;
+static void kbd_send(u8 cmd){
+  u8 acr=VIA(V_ACR)&~0x1C;            /* request to send: data line low ... */
+  VIA(V_ACR)=acr; VIA(V_SR)=0;
+  VIA(V_ACR)=acr|0x18; VIA(V_SR)=0;
+  asm volatile("nop");
+  VIA(V_ACR)=acr;
+  VIA(V_ACR)=acr|0x1C; VIA(V_SR)=cmd; /* ... then shift out under the keyboard clock */
+  klast=cmd; kstate=1; kact=hw_ticks;
+}
+static void kbd_key(u8 b){
+  u8 code=(b>>1)&0x3F, up=b&0x80; char c=0;
+  if(kpadn){ kpadn=0; code|=0x40; }
+  if(code==0x38){ kshift=!up; return; }
+  if(code==0x39){ kcaps=!up; return; }
+  if(code==0x37){ kcmd=!up; return; }
+  if(code==0x3A) return;              /* Option */
+  if(up){ krepc=0; return; }
+  if(code<0x40){ c=kshift?kmapS[code]:kmap[code]; if(kcaps&&c>='a'&&c<='z') c-=32; }
+  else { static const char kp[]="\0.\0*\0+\0\0\0\0\0/\r\0-\0\0=0123456789"; /* 0x40.. */
+    u8 i=code-0x40; if(i<sizeof kp-1) c=kp[i]; if(code==0x5B) c='8'; if(code==0x5C) c='9'; if(code==0x5A) c=0; }
+  if(!c) return;
+  post(3,(u8)c,kcmd?0x100:0); krepc=c; krept=hw_ticks+30;
+}
+static void kbd_poll(void){
+  if(!(VIA(V_IFR)&IFR_SR)){
+    if(hw_ticks-kact>60){ kpadn=0; kbd_send(kstate==0?0x16:0x10); }  /* keyboard silent: start over */
+    return;
+  }
+  if(kstate==1){                       /* command out: wait ~250us, then shift the reply in */
+    volatile int i; VIA(V_IFR)=IFR_SR;
+    for(i=0;i<60;i++);
+    VIA(V_ACR)=(VIA(V_ACR)&~0x1C)|0x0C; (void)VIA(V_SR);
+    kstate=2; kact=hw_ticks; return;
+  }
+  if(kstate==2){
+    u8 b=VIA(V_SR); kstate=0;
+    if(klast==0x16){ kbd_send(0x10); return; }          /* model byte: start inquiring */
+    if(b==0x79){ kpadn=1; kbd_send(0x14); return; }       /* keypad prefix */
+    if(b!=0x7B) kbd_key(b);                               /* 0x7B: nothing to report */
+    kbd_send(0x10); return;
+  }
+  (void)VIA(V_SR);
+}
+
+/* mouse: X1/Y1 on the SCC's DCD inputs, X2/Y2 and the button on VIA port B */
+static u8 dcd_a, dcd_b, btn;
+#define NOP() asm volatile("nop")
+static void scc_wr(int ctl,u8 reg,u8 val){ if(reg){ SCC_WR(ctl)=reg; NOP(); } SCC_WR(ctl)=val; NOP(); }
+/* RR0 bit 3 = DCD. With its interrupt enable off (WR15, set in takeover) the
+   SCC shows the pin as it is, instead of latching it. */
+static u8 scc_dcd(int ctl){ u8 v=SCC_RD(ctl); NOP(); return (v&0x08)?1:0; }
+static int button_down(void){ return !(VIA(V_ORB)&0x08); }
+static void mouse_poll(void){
+  u8 now=scc_dcd(SCC_A_CTL), pb;
+  if(now!=dcd_a){ dcd_a=now; pb=VIA(V_ORB); mouse_x+=(now==!!(pb&0x10))?-1:1; }
+  now=scc_dcd(SCC_B_CTL);
+  if(now!=dcd_b){ dcd_b=now; pb=VIA(V_ORB); mouse_y+=(now==!!(pb&0x20))?1:-1; }
+  if(mouse_x<0)mouse_x=0; if(mouse_x>511)mouse_x=511; if(mouse_y<0)mouse_y=0; if(mouse_y>341)mouse_y=341;
+  u8 d=button_down(); if(d!=btn){ btn=d; post(d?1:2,0,0); }
+}
+static void hw_poll(void){
+  u8 f=VIA(V_IFR);
+  if(f&IFR_CA1){ VIA(V_IFR)=IFR_CA1; hw_ticks++; }
+  if(f&IFR_CA2){ VIA(V_IFR)=IFR_CA2; hw_secs++; }
+  kbd_poll(); mouse_poll();
+  if(krepc&&hw_ticks>=krept){ post(5,(u8)krepc,0); krept=hw_ticks+4; }
 }
 static int get_event(Event *e){
-  *stagep=0x5A031;
-  register long d0 asm("d0") = 0x2E;          /* mouseDown|mouseUp|keyDown|autoKey */
-  register Event *a0 asm("a0") = e;
-  asm volatile(".short 0xA031" : "+d"(d0), "+a"(a0) : : "d1","d2","a1","memory","cc");
-  *stagep=step;
-  return (short)d0 == 0;
+  hw_poll();
+  if(eqh==eqt) return 0;
+  *e=evq[eqh]; eqh=(eqh+1)%EQN; return 1;
 }
-static int disk_read(u32 off,u32 len,void*buf){
-  static u16 pbw[25]; u8*pb=(u8*)pbw; memset(pb,0,50);
-  *(short*)(pb+22)=BOOTDRV; *(short*)(pb+24)=-5; *(u32*)(pb+32)=(u32)buf;
-  *(u32*)(pb+36)=(len+511)&~511u; *(short*)(pb+44)=1; *(u32*)(pb+46)=off;
-  register long d0 asm("d0"); register void *a0 asm("a0")=pb;
-  *stagep=0x5A002;
-  asm volatile(".short 0xA002" : "=d"(d0), "+a"(a0) : : "d1","d2","a1","memory","cc");
-  *stagep=step;
-  return (short)d0;
+/* Leave the ROM behind: called once, after everything is loaded. */
+static void takeover(void){
+  clock0=*(volatile u32*)0x20C;                  /* Time, kept by the ROM so far */
+  mouse_x=*(volatile short*)0x832; mouse_y=*(volatile short*)0x830;
+  asm volatile("move.w #0x2700,%%sr":::"memory");
+  VIA(V_IER)=0x7F; VIA(V_IFR)=0x7F;              /* no VIA interrupts */
+  (void)IWM(8);                                   /* floppy motor off */
+  scc_wr(SCC_A_CTL,15,0x00); scc_wr(SCC_A_CTL,0,0x10);   /* no ext/status interrupts, unlatch */
+  scc_wr(SCC_B_CTL,15,0x00); scc_wr(SCC_B_CTL,0,0x10);
+  dcd_a=scc_dcd(SCC_A_CTL); dcd_b=scc_dcd(SCC_B_CTL); btn=button_down();
+  kbd_send(0x16);                                 /* keyboard: Model (resets it) */
 }
-static void sysbeep(void){ asm volatile("move.w #5,-(%%sp)\n\t.short 0xA9C8":::"d0","d1","d2","a0","a1","memory","cc"); }
-static int button_down(void){ return !(*(volatile u8*)0x172 & 0x80); }
 #endif
 
 /* ---------------- graphics ---------------- */
@@ -121,6 +209,7 @@ static void dchar(int bx,int y,char c,u8 xo){ if(bx<0||bx>63)return; if(c<32||c>
   for(i=0;i<8;i++) if(y+i<H) scr[((y+i)<<6)+bx]=g[i]^xo; }
 static void dstr(int bx,int y,const char*s,u8 xo){while(*s&&bx<64)dchar(bx++,y,*s++,xo);}
 static void dctr(int y,const char*s){dstr(32-slen(s)/2,y,s,0);}
+static void sysbeep(void){ u32 i,j; for(j=0;j<2;j++){ u32*p=(u32*)scr; for(i=0;i<64*342/4;i++) p[i]=~p[i]; } }  /* visual beep */
 static void dim(int bx,int y,int n){ int r,b; for(r=0;r<8;r++){u8 m=((y+r)&1)?0xAA:0x55; for(b=bx;b<bx+n&&b<64;b++) scr[((y+r)<<6)+b]&=m;} }
 
 /* mouse pointer with save-under */
@@ -209,20 +298,22 @@ static void fs_init(void){
   fs_write(fs_new(bin,"sh",0),"builtin\n"); fs_write(fs_new(bin,"basic",0),"builtin\n");
   fs_new(dev,"null",0); fs_new(dev,"fd0",0);
   fs_write(fs_new(etc,"hostname",0),"linux84\n");
-  fs_write(fs_new(etc,"os-release",0),"NAME=\"Linux84\"\nVERSION=\"0.1.4-alpha\"\nID=linux84\nARCH=m68000\n");
+  fs_write(fs_new(etc,"os-release",0),"NAME=\"Linux84\"\nVERSION=\"0.1.5-alpha\"\nID=linux84\nARCH=m68000\n");
   fs_write(fs_new(etc,"motd",0),"Welcome to Linux84! Type 'help'.\n");
   int u=fs_new(home,"user",1); cwd=u;
-  fs_write(fs_new(u,"readme.txt",0),"Linux84 0.1.4-alpha\nA tiny Unix-like desktop OS for the\n1984 Macintosh. Try: ls, neofetch,\nbasic hello.bas, ls /apps, hello\n");
+  fs_write(fs_new(u,"readme.txt",0),"Linux84 0.1.5-alpha\nA tiny Unix-like desktop OS for the\n1984 Macintosh. Try: ls, neofetch,\nbasic hello.bas, ls /apps, hello\n");
   fs_write(fs_new(u,"hello.bas",0),"10 PRINT \"HELLO FROM LINUX84 BASIC!\"\n20 FOR I=1 TO 5\n30 PRINT I;\" SQUARED IS \";I*I\n40 NEXT I\n50 END\n");
   fs_write(fs_new(u,"guess.bas",0),"10 N=RND(100)+1\n20 T=0\n30 PRINT \"GUESS MY NUMBER (1-100)\"\n40 INPUT G\n50 T=T+1\n60 IF G<N THEN PRINT \"HIGHER\"\n70 IF G>N THEN PRINT \"LOWER\"\n80 IF G<>N THEN GOTO 40\n90 PRINT \"CORRECT IN \";T;\" TRIES\"\n");
 }
 
 /* ---------------- apps on floppy ---------------- */
 struct appent { char name[16]; u32 off, size; };
-static struct appent apps[20]; static int napps; static u16 dirw[256];
+static struct appent apps[20]; static int napps;
 static u32 be32(const u8*p){return ((u32)p[0]<<24)|((u32)p[1]<<16)|((u32)p[2]<<8)|p[3];}
+/* The boot loader read the app section (directory + apps) into memory and
+   passed its address; offsets in the directory are relative to it. */
 static void apps_init(void){
-  u8*d=(u8*)dirw; if(disk_read(APPDIR_OFF,512,d)) return;
+  const u8*d=APPSTORE; if(!d) return;
   if(d[0]!='L'||d[1]!='8'||d[2]!='4'||d[3]!='A'||d[4]!='P'||d[5]!='P'||d[6]!='S') return;
   napps=(d[8]<<8)|d[9]; if(napps>20)napps=20; int i;
   for(i=0;i<napps;i++){ const u8*e=d+16+i*24; memcpy(apps[i].name,e,16); apps[i].name[15]=0;
@@ -252,8 +343,8 @@ static void a_fill(int x0,int y0,int x1,int y1,int p){mhide();rect(x0,y0,x1,y1,p
 static void a_invert(int x0,int y0,int x1,int y1){mhide();inv(x0,y0,x1,y1);}
 static void a_frame(int x0,int y0,int x1,int y1){mhide();frame(x0,y0,x1,y1);}
 static void a_text(int c,int y,const char*s){mhide();dstr(c,y,s,0);}
-static unsigned long a_ticks(void){return TICKS;}
-static void a_mouse(int*x,int*y){ if(MOUSEH!=mx||MOUSEV!=my) mhide(); mshow(); *x=MOUSEH; *y=MOUSEV; }
+static unsigned long a_ticks(void){hw_poll();return TICKS;}
+static void a_mouse(int*x,int*y){ hw_poll(); if(MOUSEH!=mx||MOUSEV!=my) mhide(); mshow(); *x=MOUSEH; *y=MOUSEV; }
 static int  a_button(void){return button_down();}
 static int  a_fread(const char*p,char*b,int m){int f=resolve(p); if(f<0||fs[f].dir)return -1; int n=fs[f].size<m?fs[f].size:m; memcpy(b,fs[f].data,n); return n;}
 static int  a_fwrite(const char*p,const char*b,int n){int f=fs_create(p); if(f<0)return -1; if(n>FSZ)n=FSZ; memcpy(fs[f].data,b,n); fs[f].size=n; return n;}
@@ -275,7 +366,7 @@ static int run_app(const char*name){
 #else
   mhide(); tcursor(0);
   u8 *base=(u8*)APPBASE;
-  if(disk_read(apps[i].off,apps[i].size,base)){ kputs(name); kputs(": I/O error on fd0\n"); return 1; }
+  memcpy(base,APPSTORE+apps[i].off,apps[i].size);
   /* trailer: nrel, imglen, memsize; reloc offsets follow the image */
   const u8 *t=base+apps[i].size-12; u32 nrel=be32(t), img=be32(t+4), mem=be32(t+8), r;
   if(mem>L84_APP_MAX||img+4*nrel+12>apps[i].size){ kputs(name); kputs(": not a Linux84 app\n"); return 1; }
@@ -408,7 +499,7 @@ static void basic(void){
 
 /* ---------------- shell ---------------- */
 static const char *bootmsg[]={
-  "Linux84 version 0.1.4-alpha (m68k-gcc) #1",
+  "Linux84 version 0.1.5-alpha (m68k-gcc) #1",
   "CPU: Motorola MC68000 @ 7.83 MHz, no MMU",
   "Machine: Apple Macintosh (128K/512K/Plus)",
   "Console: 512x342 1bpp framebuffer",
@@ -440,7 +531,7 @@ static void do_ls(int lng,const char*p){
 static void rm_rec(int n){int i;for(i=1;i<NN;i++)if(fs[i].used&&fs[i].parent==n)rm_rec(i);fs[n].used=0;}
 static void neofetch(void){
   static const char *logo[]={"    .--.   ","   |o_o |  ","   |:_/ |  ","  //   \\ \\ "," (|     | )","/'\\_   _/`\\","\\___)=(___/","           "};
-  static const char *k[]={"user@linux84","------------","OS: Linux84 0.1.4-alpha","Host: Macintosh 128K/512K","CPU: MC68000 7.83 MHz","Display: 512x342 1-bit","Shell: ksh84 + BASIC",0};
+  static const char *k[]={"user@linux84","------------","OS: Linux84 0.1.5-alpha","Host: Macintosh 128K/512K","CPU: MC68000 7.83 MHz","Display: 512x342 1-bit","Shell: ksh84 + BASIC",0};
   int i; for(i=0;i<8;i++){ kputs(logo[i]); kputc(' '); if(k[i])kputs(k[i]); else { kputs("Memory: "); kputn(MEMTOP/1024); kputs("K"); } kputc('\n'); }
 }
 static void reboot(void){
@@ -498,7 +589,7 @@ static void exec(char*line){
     else { if(fs[s].dir){err("cp",av[1],"Is a directory");return;} int n2=fs_new(d,nm,0); if(n2<0){err("cp",0,"No space left on device");return;}
       memcpy(fs[n2].data,fs[s].data,fs[s].size); fs[n2].size=fs[s].size; } }
   else if(!scmp(c,"clear")) { if(outfile<0) tclear(); }
-  else if(!scmp(c,"uname")){ kputs(ac>1&&!scmp(av[1],"-a")?"Linux84 linux84 0.1.4-alpha #1 m68000 Macintosh\n":"Linux84\n"); }
+  else if(!scmp(c,"uname")){ kputs(ac>1&&!scmp(av[1],"-a")?"Linux84 linux84 0.1.5-alpha #1 m68000 Macintosh\n":"Linux84\n"); }
   else if(!scmp(c,"whoami")) kputs("user\n");
   else if(!scmp(c,"hostname")) kputs("linux84\n");
   else if(!scmp(c,"date")) date_print();
@@ -590,7 +681,7 @@ static void about(void){
   int bx=16,y=96,bw=32,h=104; save_rect(bx-1,y-1,bw+2,h+3);
   rect(bx*8,y,(bx+bw)*8,y+h,P_WHITE); frame(bx*8,y,(bx+bw)*8,y+h); frame(bx*8+3,y+3,(bx+bw)*8-3,y+h-3); frame(bx*8+4,y+4,(bx+bw)*8-4,y+h-4);
   int r; for(r=0;r<12;r++){ scr[((y+12+r)<<6)+bx+2]=penguin[r]>>8; scr[((y+12+r)<<6)+bx+3]=penguin[r]&0xFF; }
-  dstr(bx+6,y+14,"Linux84  0.1.4-alpha",0);
+  dstr(bx+6,y+14,"Linux84  0.1.5-alpha",0);
   dstr(bx+2,y+32,"A tiny Unix-like desktop OS",0);
   dstr(bx+2,y+42,"for the 1984 Macintosh.",0);
   dstr(bx+2,y+52,"68000 / 128K RAM / 400K disk",0);
@@ -649,6 +740,7 @@ static void click(int x,int y){
 }
 static u32 lastblink,lastclock;
 static void idle(void){
+  hw_poll();
   if(!mshown||MOUSEH!=mx||MOUSEV!=my){mhide();mshow();}
   if(TICKS-lastclock>=60){lastclock=TICKS;mhide();draw_clock();mshow();}
   if(TICKS-lastblink>=30){lastblink=TICKS;mhide();tcursor(!tcur);mshow();}
@@ -668,7 +760,7 @@ static int readline(char*buf,int max){
 }
 
 /* ---------------- boot ---------------- */
-static void delay(int t){ u32 e=TICKS+t; while(TICKS<e); }
+static void delay(int t){ u32 e=TICKS+t; while(TICKS<e) hw_poll(); }
 static void happy(int x,int y){
   rect(x,y,x+32,y+42,P_WHITE); frame(x,y,x+32,y+42); frame(x+4,y+4,x+28,y+24);
   rect(x+11,y+9,x+13,y+13,P_BLACK); rect(x+19,y+9,x+21,y+13,P_BLACK);
@@ -678,15 +770,17 @@ static void splash(void){
   rect(0,0,W,H,P_GRAY); corners(); happy(240,150); delay(60);
   rect(0,0,W,H,P_GRAY); corners();
   rect(160,140,352,188,P_WHITE); frame(160,140,352,188); frame(163,143,349,185);
-  dctr(154,"Welcome to Linux84"); dctr(168,"0.1.4-alpha"); delay(90);
+  dctr(154,"Welcome to Linux84"); dctr(168,"0.1.5-alpha"); delay(90);
 }
 static char line[64];
 int main(void){
   scr=SCRBASE;
 #ifndef HOST
-  setstep(0x4001); init_events();   /* our boot code replaces the ROM's, which would do this */
+  setstep(0x4001); takeover();      /* from here on: no ROM, interrupts off */
 #endif
 #ifdef HOST
+  { static u8 store[0x8000]; const char*p=getenv("L84DISK"); FILE*f=fopen(p?p:"build/linux84.dsk","rb");
+    if(f){ fseek(f,0x12000,0); if(fread(store,1,sizeof store,f)){} fclose(f); appstore=store; } }
   atexit(host_shot); if(getenv("L84MOUSE")){ hmh=atoi(getenv("L84MOUSE")); hmv=hmh/2; }
 #endif
 #ifndef HOST
@@ -694,6 +788,6 @@ int main(void){
 #endif
   setstep(0x4002); splash(); setstep(0x4003); fs_init(); setstep(0x4004); apps_init();
   setstep(0x4005); draw_desktop(); setstep(0x4006);
-  kputs("Linux84 0.1.4-alpha  tty1\nWelcome! Type 'help' for a list of commands.\n\n");
+  kputs("Linux84 0.1.5-alpha  tty1\nWelcome! Type 'help' for a list of commands.\n\n");
   for(;;){ prompt(); readline(line,64); exec(line); }
 }

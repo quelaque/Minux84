@@ -10,7 +10,8 @@ the kernel straight from the payload's disk offset.
 
   block 0-1   boot blocks          block 2-3  MFS volume info + block map
   block 4-15  MFS file directory   block 16+  allocation blocks (1K each)
-  payload (at 0x2000): kernel blob | pad to 64K | app directory | apps"""
+  payload (at 0x2000): kernel blob | pad to 64K | app section (0x12000):
+  app directory (offsets relative to it) | apps. The boot loader reads both."""
 import os, struct, sys, time
 
 DISK = 409600
@@ -34,12 +35,9 @@ def main():
     assert len(bb) <= 1024, "boot block too big"
     k, klen, krel, kmem = blob_info(open(kern, "rb").read())
     k = bytearray(k)
-    k[8:12] = struct.pack(">I", APPDIR)      # l84_appdir_off
     readlen = (len(k) + 511) & ~511
     kmem = (max(kmem, readlen) + 255) & ~255
     assert PAYLOAD + len(k) <= APPDIR, "kernel too big"
-    for tag, v in ((b"KOFF", PAYLOAD), (b"KLEN", klen), (b"KREL", krel), (b"KMEM", kmem)):
-        patch(bb, tag, v)
 
     # payload: kernel, app directory, apps
     pay = bytearray(APPDIR - PAYLOAD)
@@ -53,10 +51,14 @@ def main():
         _, _, _, mem = blob_info(b)
         assert len(b) <= APP_MAX and mem <= APP_MAX, a + " is larger than 16K"
         name = os.path.splitext(os.path.basename(a))[0].lower()[:15].encode()
-        struct.pack_into(">16sII", d, 16 + n * 24, name, pos, len(b))
+        struct.pack_into(">16sII", d, 16 + n * 24, name, pos - APPDIR, len(b))  # relative to the section
         b += bytes(-len(b) % 512)
         data += b; pos += len(b)
     pay += d + data
+    alen = 512 + len(data)
+    for tag, v in ((b"KOFF", PAYLOAD), (b"KLEN", klen), (b"KREL", krel), (b"KMEM", kmem),
+                   (b"AOFF", APPDIR), (b"ALEN", alen)):
+        patch(bb, tag, v)
     nblk = (len(pay) + AL_SIZE - 1) // AL_SIZE
     assert nblk <= AL_BLOCKS, "floppy full"
 

@@ -1,4 +1,4 @@
-# Linux84 SDK 0.1.4-alpha
+# Linux84 SDK 0.1.5-alpha
 
 Write your own programs for Linux84 in C, build them with GCC, and put them on a
 bootable 400K floppy together with the OS.
@@ -70,10 +70,10 @@ int main(const l84_api *os, int argc, char **argv)
 | `fill(x0,y0,x1,y1,pat)` | Fill a rectangle: `L84_WHITE`, `L84_BLACK`, `L84_GRAY`, `L84_LTGRAY` |
 | `invert(...)`, `frame(...)` | Invert / outline a rectangle |
 | `text(col, y, s)` | Draw text at column `col` (x = col*8) |
-| `ticks()` | 1/60 s ticks since boot |
+| `ticks()` | 1/60 s ticks since the kernel started |
 | `mouse(&x,&y)`, `button()` | Mouse position and button |
 | `fread(path,buf,max)`, `fwrite(path,buf,len)` | RAM filesystem (max 320 bytes per file) |
-| `beep()` | System beep |
+| `beep()` | Flashes the screen (no ROM sound after start-up) |
 | `screen()` | Raw framebuffer (64 bytes per row, 1 = black) |
 | `redraw()` | Repaint the desktop |
 | `random(n)` | Random number 0..n-1 |
@@ -83,16 +83,18 @@ The table is passed to `main`. The kernel also keeps a pointer to it 4 bytes aft
 ## Memory map
 
 Linux84 leaves the ROM's low memory and system heap alone and places itself
-just below the screen buffer, so the same disk runs on 128K, 512K and Plus
-machines. From the top of RAM down:
+below `BufPtr`, so the same disk runs on 128K, 512K and Plus machines. Every app
+is read into memory at boot; after that no ROM calls are made. From the top of
+RAM down:
 
 | Area | Size |
 | --- | --- |
 | Screen buffer | 21.3 KB (ROM) |
-| Gap | 512 bytes |
+| Left free for the ROM's boot stack | 8 KB |
 | App area | 16 KB |
 | Kernel (code, data, RAM filesystem) | about 48 KB |
 | Boot loader copy | 1 KB |
+| App section (directory and apps, from the disk) | a few KB |
 | Stack | grows down from here |
 
 Apps and the kernel are linked at address 0 and carry a relocation table

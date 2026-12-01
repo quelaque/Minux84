@@ -5,7 +5,11 @@
  * Following the Mac convention, everything goes just below BufPtr (the top
  * of memory the ROM has not reserved), above the ROM's system heap:
  *
- *   [stack 8K+][loader 1K][kernel image + relocs + bss][16K app area][8K] BufPtr
+ *   [stack][app section][loader 1K][kernel + relocs + bss][16K app area][8K] BufPtr
+ *
+ * The app section (app directory + apps) is read too, so after start-up the
+ * kernel never needs the ROM again: it masks interrupts and drives the
+ * hardware itself.
  *
  * The 8K below BufPtr is left alone: the ROM's own stack is there at boot.
  *
@@ -71,13 +75,15 @@ entry:
 2:      move.w  #255,%d0
 4:      move.l  (%a0)+,(%a1)+
         dbra    %d0,4b
-3:      movea.l %a3,%sp                 /* stack grows down from the loader   */
+3:      movea.l %a3,%a4
+        suba.l  alen(%pc),%a4           /* app section goes below the loader  */
+        movea.l %a4,%sp                 /* stack grows down from there        */
         jmp     stage2-bb(%a3)
 stage2:
         lea     kbase(%pc),%a0
         move.l  %a2,(%a0)
         move.l  0x10C,4(%a0)            /* remember the original BufPtr       */
-        move.l  %a3,0x10C               /* BufPtr = loader: reserve our area  */
+        move.l  %a4,0x10C               /* BufPtr: reserve everything above   */
         lea     vec(%pc),%a0            /* crash handlers for vectors 2-8, 11 */
         lea     8,%a1
         moveq   #6,%d0
@@ -90,36 +96,24 @@ stage2:
         movea.l 0x2A6,%a0               /* SysZone; bkLim = end of sys heap   */
         move.l  (%a0),%d0
         addi.l  #0x2000,%d0             /* keep 8K of stack above it          */
-        cmp.l   %a3,%d0
+        cmp.l   %a4,%d0
         bls.s   memok
         moveq   #0x0E,%d0               /* stage E: not enough memory         */
         bsr     setstage
         bra     panicx
-memok:  moveq   #3,%d6                  /* four tries                         */
-retry:  lea     pb(%pc),%a0
-        move.w  0x210,22(%a0)           /* ioVRefNum = BootDrive              */
-        move.w  #-5,24(%a0)             /* ioRefNum  = .Sony                  */
-        move.l  %a2,32(%a0)             /* ioBuffer  = base                   */
-        move.l  klen(%pc),%d0
-        move.l  krel(%pc),%d1
-        lsl.l   #2,%d1
-        add.l   %d1,%d0
-        addi.l  #511,%d0
-        andi.w  #0xFE00,%d0
-        move.l  %d0,36(%a0)             /* ioReqCount                         */
-        move.w  #1,44(%a0)              /* ioPosMode = fsFromStart            */
-        move.l  koff(%pc),46(%a0)       /* ioPosOffset                        */
-        .short  0xA002                  /* _Read                              */
-        tst.w   %d0
+memok:  movea.l %a2,%a1                 /* kernel blob -> base                */
+        move.l  krel(%pc),%d0
+        lsl.l   #2,%d0
+        add.l   klen(%pc),%d0
+        move.l  koff(%pc),%d1
+        bsr.s   rd
+        movea.l %a4,%a1                 /* app section -> below the loader    */
+        move.l  alen(%pc),%d0
         beq.s   ok
-        dbra    %d6,retry
-        ext.l   %d0                     /* stage = 0xD00xxxxx: disk error     */
-        andi.l  #0xFFFF,%d0
-        ori.l   #0xD0000000,%d0
-        bsr     setstage
-        bra     panicx
+        move.l  aoff(%pc),%d1
+        bsr.s   rd
 ok:     moveq   #3,%d0                  /* stage 3: relocating                */
-        bsr     setstage
+        bsr.s   setstage
         movea.l %a2,%a0
         adda.l  klen(%pc),%a0           /* reloc table follows the image      */
         move.l  krel(%pc),%d2
@@ -130,8 +124,33 @@ ok:     moveq   #3,%d0                  /* stage 3: relocating                */
 7:      subq.l  #1,%d2
         bpl.s   6b
         moveq   #4,%d0                  /* stage 4: kernel running            */
-        bsr     setstage
-        jmp     (%a2)                   /* d7 = app area                      */
+        bsr.s   setstage
+        move.l  %a4,%d6                 /* d6 = app section, d7 = app area    */
+        jmp     (%a2)
+
+/* _Read d0 bytes (rounded up to 512) at disk offset d1 into a1, 4 tries */
+rd:     addi.l  #511,%d0
+        andi.w  #0xFE00,%d0
+        moveq   #3,%d6
+8:      lea     pb(%pc),%a0
+        move.w  0x210,22(%a0)           /* ioVRefNum = BootDrive              */
+        move.w  #-5,24(%a0)             /* ioRefNum  = .Sony                  */
+        move.l  %a1,32(%a0)             /* ioBuffer                           */
+        move.l  %d0,36(%a0)             /* ioReqCount                         */
+        move.w  #1,44(%a0)              /* ioPosMode = fsFromStart            */
+        move.l  %d1,46(%a0)             /* ioPosOffset                        */
+        movem.l %d0-%d1/%a1,-(%sp)
+        .short  0xA002                  /* _Read                              */
+        movem.l (%sp)+,%d0-%d1/%a1      /* (movem leaves the flags alone)     */
+        tst.w   16(%a0)                 /* ioResult                           */
+        beq.s   9f
+        dbra    %d6,8b
+        move.w  16(%a0),%d0             /* stage = 0xD000xxxx: disk error     */
+        andi.l  #0xFFFF,%d0
+        ori.l   #0xD0000000,%d0
+        bsr.s   setstage
+        bra     panicx
+9:      rts
 
 setstage:
         lea     stage(%pc),%a0
@@ -227,6 +246,8 @@ koff:   .ascii  "KOFF"                  /* disk offset of the kernel blob     */
 klen:   .ascii  "KLEN"                  /* image bytes                        */
 krel:   .ascii  "KREL"                  /* number of relocations              */
 kmem:   .ascii  "KMEM"                  /* memory needed (image+bss, rounded) */
+aoff:   .ascii  "AOFF"                  /* disk offset of the app section     */
+alen:   .ascii  "ALEN"                  /* its length (multiple of 512)       */
 pb:     .space  50                      /* IOParam block                      */
 hexg:
 #include "hexfont.inc"
