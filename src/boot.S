@@ -2,11 +2,14 @@
  *
  * The Mac ROM mounts the disk's (MFS) volume, reads these 1024 bytes and,
  * because the high byte of bbVersion is 0x44, calls bbEntry (offset 2).
- * We place the kernel just below the screen, out of the way of the ROM's
- * low memory and system heap:
+ * Following the Mac convention, everything goes just below BufPtr (the top
+ * of memory the ROM has not reserved), above the ROM's system heap:
  *
- *   [stack][loader 1K][kernel image + relocs + bss][16K app area][512 gap][screen]
+ *   [stack 8K+][loader 1K][kernel image + relocs + bss][16K app area] BufPtr
  *
+ * BufPtr is then lowered to the loader, so nothing else claims that memory.
+ * The loader installs handlers for the CPU error vectors: instead of a Sad Mac
+ * a crash shows "stage kernel-base" and the exception stack frame in hex.
  * The kernel blob is read with the ROM .Sony driver, relocated, and called.
  * mkdisk.py patches KOFF/KLEN/KREL/KMEM.                                     */
         .text
@@ -42,8 +45,11 @@ bb:     .ascii  "LK"                    /* bbID                               */
         .long   0x00008000              /* bb256KSHeap                        */
         .long   0x00020000              /* bbSysHeapSize       (ends 0x8A)    */
 entry:
-        movea.l 0x824,%a2               /* ScrnBase                           */
-        suba.l  #0x4200,%a2             /* minus app area and gap             */
+        movea.l 0x10C,%a2               /* BufPtr: top of free memory         */
+        move.l  %a2,%d7
+        andi.w  #0xFF00,%d7
+        subi.l  #0x4000,%d7             /* d7 = app area (16K)                */
+        movea.l %d7,%a2
         suba.l  kmem(%pc),%a2           /* minus kernel memory                */
         move.l  %a2,%d0
         andi.w  #0xFF00,%d0             /* base: 256-byte aligned             */
@@ -51,13 +57,41 @@ entry:
         lea     -1024(%a2),%a3          /* loader copy goes below the kernel  */
         lea     bb(%pc),%a0
         movea.l %a3,%a1
+        cmpa.l  %a0,%a1                 /* copy backwards if dest > src       */
+        bls.s   2f
+        lea     1024(%a0),%a0
+        lea     1024(%a1),%a1
         move.w  #255,%d0
-1:      move.l  (%a0)+,(%a1)+
+1:      move.l  -(%a0),-(%a1)
         dbra    %d0,1b
-        movea.l %a3,%sp                 /* stack grows down from the loader   */
+        bra.s   3f
+2:      move.w  #255,%d0
+4:      move.l  (%a0)+,(%a1)+
+        dbra    %d0,4b
+3:      movea.l %a3,%sp                 /* stack grows down from the loader   */
         jmp     stage2-bb(%a3)
 stage2:
-        moveq   #3,%d6                  /* four tries                         */
+        lea     kbase(%pc),%a0
+        move.l  %a2,(%a0)
+        move.l  %a3,0x10C               /* BufPtr = loader: reserve our area  */
+        lea     vec(%pc),%a0            /* crash handlers for vectors 2-8, 11 */
+        lea     8,%a1
+        moveq   #6,%d0
+5:      move.l  %a0,(%a1)+
+        addq.l  #4,%a0
+        dbra    %d0,5b
+        move.l  %a0,44
+        moveq   #2,%d0                  /* stage 2: loader running            */
+        bsr     setstage
+        movea.l 0x2A6,%a0               /* SysZone; bkLim = end of sys heap   */
+        move.l  (%a0),%d0
+        addi.l  #0x2000,%d0             /* keep 8K of stack above it          */
+        cmp.l   %a3,%d0
+        bls.s   memok
+        moveq   #0x0E,%d0               /* stage E: not enough memory         */
+        bsr     setstage
+        bra     panicx
+memok:  moveq   #3,%d6                  /* four tries                         */
 retry:  lea     pb(%pc),%a0
         move.w  0x210,22(%a0)           /* ioVRefNum = BootDrive              */
         move.w  #-5,24(%a0)             /* ioRefNum  = .Sony                  */
@@ -75,26 +109,97 @@ retry:  lea     pb(%pc),%a0
         tst.w   %d0
         beq.s   ok
         dbra    %d6,retry
-        bra.s   fail
-ok:     movea.l %a2,%a0
+        ext.l   %d0                     /* stage = 0xD00xxxxx: disk error     */
+        andi.l  #0xFFFF,%d0
+        ori.l   #0xD0000000,%d0
+        bsr     setstage
+        bra     panicx
+ok:     moveq   #3,%d0                  /* stage 3: relocating                */
+        bsr     setstage
+        movea.l %a2,%a0
         adda.l  klen(%pc),%a0           /* reloc table follows the image      */
         move.l  krel(%pc),%d2
         move.l  %a2,%d3
-        bra.s   3f
-2:      move.l  (%a0)+,%d1
+        bra.s   7f
+6:      move.l  (%a0)+,%d1
         add.l   %d3,0(%a2,%d1.l)
-3:      subq.l  #1,%d2
-        bpl.s   2b
-        jmp     (%a2)
-fail:   movea.l 0x824,%a0               /* read error: stripes at the top     */
-        move.w  #(64*24/4)-1,%d0
-4:      move.l  #0xFF00FF00,(%a0)+
-        dbra    %d0,4b
-5:      bra.s   5b
+7:      subq.l  #1,%d2
+        bpl.s   6b
+        moveq   #4,%d0                  /* stage 4: kernel running            */
+        bsr     setstage
+        jmp     (%a2)                   /* d7 = app area                      */
+
+setstage:
+        lea     stage(%pc),%a0
+        move.l  %d0,(%a0)
+        rts
+
+/* crash screen: clear the screen, print "stage kbase", then the stack */
+vec:    move.w  #2,-(%sp)
+        bra.s   panic
+        move.w  #3,-(%sp)
+        bra.s   panic
+        move.w  #4,-(%sp)
+        bra.s   panic
+        move.w  #5,-(%sp)
+        bra.s   panic
+        move.w  #6,-(%sp)
+        bra.s   panic
+        move.w  #7,-(%sp)
+        bra.s   panic
+        move.w  #8,-(%sp)
+        bra.s   panic
+        move.w  #11,-(%sp)
+        bra.s   panic
+panicx: clr.w   -(%sp)
+panic:  ori.w   #0x0700,%sr
+        movea.l %sp,%a5
+        movea.l 0x824,%a1
+        move.w  #(64*342/4)-1,%d0
+1:      clr.l   (%a1)+
+        dbra    %d0,1b
+        movea.l 0x824,%a1
+        lea     (16*64+2)(%a1),%a1
+        move.l  stage(%pc),%d0
+        moveq   #8,%d1
+        bsr.s   phex
+        addq.l  #1,%a1
+        move.l  kbase(%pc),%d0
+        moveq   #8,%d1
+        bsr.s   phex
+        movea.l 0x824,%a1
+        lea     (32*64+2)(%a1),%a1
+        moveq   #11,%d5                 /* 12 words: vector, then the frame   */
+2:      move.w  (%a5)+,%d0
+        swap    %d0
+        moveq   #4,%d1
+        bsr.s   phex
+        addq.l  #1,%a1
+        dbra    %d5,2b
+3:      bra.s   3b
+phex:   subq.w  #1,%d1                  /* d0: value (high digits first)      */
+4:      rol.l   #4,%d0
+        move.w  %d0,%d2
+        andi.w  #15,%d2
+        lsl.w   #3,%d2
+        lea     hexg(%pc),%a0
+        adda.w  %d2,%a0
+        movea.l %a1,%a4
+        moveq   #7,%d3
+5:      move.b  (%a0)+,(%a4)
+        lea     64(%a4),%a4
+        dbra    %d3,5b
+        addq.l  #1,%a1
+        dbra    %d1,4b
+        rts
 
         .even
 koff:   .ascii  "KOFF"                  /* disk offset of the kernel blob     */
 klen:   .ascii  "KLEN"                  /* image bytes                        */
 krel:   .ascii  "KREL"                  /* number of relocations              */
 kmem:   .ascii  "KMEM"                  /* memory needed (image+bss, rounded) */
+stage:  .long   1
+kbase:  .long   0
 pb:     .space  50                      /* IOParam block                      */
+hexg:
+#include "hexfont.inc"

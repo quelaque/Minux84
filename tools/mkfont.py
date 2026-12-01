@@ -38,3 +38,8 @@ for i, g in enumerate(glyphs):
     out.append("  {" + ",".join("0x%02X" % r for r in g) + "}, /* %r */" % chr(32 + i))
 out.append("};")
 open(sys.argv[1], "w").write("\n".join(out) + "\n")
+# hex digit glyphs for the boot block's crash screen
+hexg = [glyphs[ord(c) - 32] for c in "0123456789ABCDEF"]
+inc = "/* hex digits 0-F, 8 bytes each (tools/mkfont.py) */\n"
+inc += "".join("        .byte " + ",".join("0x%02X" % b for b in g) + "\n" for g in hexg)
+open(sys.argv[1].replace("font.h", "hexfont.inc"), "w").write(inc)

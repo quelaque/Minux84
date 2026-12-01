@@ -1,9 +1,10 @@
-VERSION = 0.1.1-alpha
+VERSION = 0.1.2-alpha
 CROSS  ?= m68k-linux-gnu-
 CC      = $(CROSS)gcc
 OBJCOPY = $(CROSS)objcopy
 CFLAGS  = -m68000 -Os -ffreestanding -fno-builtin -nostdlib -fno-pic -fomit-frame-pointer \
-          --param=min-pagesize=0 -Wall -Wno-misleading-indentation -Wno-unused-function -Isdk/include
+          --param=min-pagesize=0 \
+          -fno-store-merging -fdisable-tree-bswap -fno-tree-loop-distribute-patterns -Wall -Wno-misleading-indentation -Wno-unused-function -Isdk/include
 LDFLAGS = -Wl,-q -Wl,--no-dynamic-linker -static
 B    = build
 APPS = hello sketch
@@ -13,11 +14,11 @@ all: $(B)/linux84.dsk
 $(B) $(B)/apps:
 	mkdir -p $@
 
-src/font.h: tools/mkfont.py
-	python3 tools/mkfont.py $@
+src/font.h src/hexfont.inc: tools/mkfont.py
+	python3 tools/mkfont.py src/font.h
 
-$(B)/boot.bin: src/boot.S | $(B)
-	$(CC) -m68000 -c $< -o $(B)/boot.o
+$(B)/boot.bin: src/boot.S src/hexfont.inc | $(B)
+	$(CC) -m68000 -Isrc -c $< -o $(B)/boot.o
 	$(CROSS)ld -Ttext=0 --oformat binary -o $@ $(B)/boot.o
 
 $(B)/kernel.l84: src/start.S src/kernel.c src/font.h src/link.ld sdk/lib/l84rt.c sdk/include/linux84.h tools/reloc.py | $(B)

@@ -64,7 +64,7 @@ footer{margin-top:52px;padding-top:12px;border-top:3px double #000;font-size:15p
 <nav class="menubar ui" aria-label="Sections">
   <svg width="18" height="16" viewBox="0 0 16 12" aria-hidden="true"><path d="M5 0h5v1h1v1h1v2H11v1h1v1h1v4h-1v1h-1v1H9v-1H6v1H4v-1H3v-1H2V6h1V5h1V4H3V2h1V1h1z"/><path fill="#fff" d="M5 2h1v1H5zm3 0h1v1H8zM5 6h4v1h1v3H9v1H5v-1H4V7h1z"/></svg>
   <a href="#install">File</a><a href="#desktop">Edit</a><a href="#commands">View</a><a href="#basic">Special</a><a href="#sdk">SDK</a>
-  <span class="clock">v0.1.1&#8209;alpha</span>
+  <span class="clock">v0.1.2&#8209;alpha</span>
 </nav>
 
 <div class="desk">
@@ -76,7 +76,7 @@ footer{margin-top:52px;padding-top:12px;border-top:3px double #000;font-size:15p
 <p class="lede">Linux84 gives the 1984 Macintosh a Unix-style desktop: a Terminal with familiar commands, a built-in BASIC, and apps you write yourself. It all starts from one 400K disk.</p>
 
 <figure class="shot"><img src="img/desk.png" alt="The Linux84 desktop: a menu bar, a Terminal window showing neofetch and ls, a disk icon and a Trash can" width="512" height="342">
-<figcaption>The Linux84 desktop. Version 0.1.1-alpha.</figcaption></figure>
+<figcaption>The Linux84 desktop. Version 0.1.2-alpha.</figcaption></figure>
 
 <div class="note"><b>About this release.</b> This is an alpha version. Start-up, the desktop, the Terminal, BASIC and apps have been tested on an emulated 68000 with a simulated Macintosh ROM, in 128K, 512K and 4 MB memory. They have not yet been tried on a real Macintosh. Linux84 is its own small system. It does not contain the Linux kernel, which needs about 4 MB of memory; the 1984 Macintosh has 128K.</div>
 
@@ -91,22 +91,22 @@ footer{margin-top:52px;padding-top:12px;border-top:3px double #000;font-size:15p
 
 <h3>Downloads</h3>
 <div class="dl">
-  <a class="btn" href="https://github.com/quelaque/Linux84/raw/claude/modest-goldberg-2zjcpk/dist/linux84-0.1.1-alpha.dsk"><b>Linux84 Disk (.dsk)</b><small>400K raw image, for emulators</small></a>
-  <a class="btn" href="https://github.com/quelaque/Linux84/raw/claude/modest-goldberg-2zjcpk/dist/linux84-0.1.1-alpha.image"><b>Linux84 Disk (.image)</b><small>DiskCopy 4.2, for writing a floppy</small></a>
-  <a class="btn" href="https://github.com/quelaque/Linux84/raw/claude/modest-goldberg-2zjcpk/dist/linux84-sdk-0.1.1-alpha.zip"><b>Linux84 SDK (.zip)</b><small>Headers, libraries, examples, tools</small></a>
+  <a class="btn" href="https://github.com/quelaque/Linux84/raw/claude/modest-goldberg-2zjcpk/dist/linux84-0.1.2-alpha.dsk"><b>Linux84 Disk (.dsk)</b><small>400K raw image, for emulators</small></a>
+  <a class="btn" href="https://github.com/quelaque/Linux84/raw/claude/modest-goldberg-2zjcpk/dist/linux84-0.1.2-alpha.image"><b>Linux84 Disk (.image)</b><small>DiskCopy 4.2, for writing a floppy</small></a>
+  <a class="btn" href="https://github.com/quelaque/Linux84/raw/claude/modest-goldberg-2zjcpk/dist/linux84-sdk-0.1.2-alpha.zip"><b>Linux84 SDK (.zip)</b><small>Headers, libraries, examples, tools</small></a>
 </div>
 <p>All files and their SHA-256 checksums are in the <a href="https://github.com/quelaque/Linux84/tree/claude/modest-goldberg-2zjcpk/dist">dist folder</a> of the source repository.</p>
 
 <h2 id="install">Making a startup disk</h2>
 <h3>With an emulator</h3>
 <ol class="steps">
-  <li>Download <code>linux84-0.1.1-alpha.dsk</code>.</li>
+  <li>Download <code>linux84-0.1.2-alpha.dsk</code>.</li>
   <li>Start the emulator with your ROM file.</li>
   <li>Drag the disk image onto the emulator window. Linux84 starts up.</li>
 </ol>
 <h3>With a real Macintosh</h3>
 <ol class="steps">
-  <li>Download <code>linux84-0.1.1-alpha.image</code>.</li>
+  <li>Download <code>linux84-0.1.2-alpha.image</code>.</li>
   <li>Write it to a 400K disk using a flux tool such as Greaseweazle or FluxEngine.</li>
   <li>Switch off the Macintosh, insert the disk, and switch it on.</li>
 </ol>
@@ -205,12 +205,13 @@ int main(const l84_api *os, int argc, char **argv)
   <tbody>
   <tr><td data-l="What you see">Black and white stripes at startup</td><td data-l="What to do">The disk could not be read. Write the image again, or try another disk.</td></tr>
   <tr><td data-l="What you see">A disk with a question mark</td><td data-l="What to do">The Macintosh did not find a startup disk. Check that the disk is a 400K disk and that it went in fully.</td></tr>
+  <tr><td data-l="What you see">A white screen with two lines of numbers</td><td data-l="What to do">Linux84 stopped with an error. Take a photo of the screen and report it: the numbers show where it happened.</td></tr>
   <tr><td data-l="What you see"><code>command not found</code></td><td data-l="What to do">Check the spelling. Type <code>help</code> for the list.</td></tr>
   <tr><td data-l="What you see"><code>No space left on device</code></td><td data-l="What to do">Remove files you no longer need with <code>rm</code>.</td></tr>
   <tr><td data-l="What you see"><code>?SYNTAX ERROR IN 20</code></td><td data-l="What to do">Line 20 of your BASIC program has a mistake. Type <code>LIST</code> to check it.</td></tr>
   </tbody></table></div>
 
-<footer>Linux84 0.1.1-alpha. Free software; source code at <a href="https://github.com/quelaque/Linux84">github.com/quelaque/Linux84</a>. Macintosh is a trademark of its owner. Linux84 is not affiliated with Apple or with the Linux project.</footer>
+<footer>Linux84 0.1.2-alpha. Free software; source code at <a href="https://github.com/quelaque/Linux84">github.com/quelaque/Linux84</a>. Macintosh is a trademark of its owner. Linux84 is not affiliated with Apple or with the Linux project.</footer>
   </div>
 </article>
 </div>

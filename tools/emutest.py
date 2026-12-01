@@ -15,9 +15,18 @@ ap.add_argument("disk"); ap.add_argument("png")
 ap.add_argument("--mem", type=int, default=128)
 ap.add_argument("--keys", default="")
 ap.add_argument("--slices", type=int, default=4000)
+ap.add_argument("--fast", action="store_true", help="skip the odd-address check")
 a = ap.parse_args()
 disk = open(a.disk, "rb").read()
-keys = list(a.keys.encode().decode("unicode_escape"))
+import re
+keys = []
+for tok in re.split(r"(@\d+,\d+(?:>\d+,\d+)?;)", a.keys.encode().decode("unicode_escape")):
+    m = re.match(r"@(\d+),(\d+)(?:>(\d+),(\d+))?;", tok)
+    if m:
+        x, y = int(m[1]), int(m[2]); x2, y2 = int(m[3] or x), int(m[4] or y)
+        keys.append(("down", x, y)); keys.append(("move", x2, y2)); keys.append(("up", x2, y2))
+    else:
+        keys += list(tok)
 
 RAM = a.mem * 1024
 SCREEN = RAM - 0x5900               # main screen buffer, as on the real Macs
@@ -34,6 +43,11 @@ w16(0x830, 120); w16(0x832, 300); mu.mem_write(0x172, b"\x80")
 # the ROM leaves a heap of junk in low memory; mark it so overwrites show up
 SYSHEAP_END = 0x5800 if RAM <= 0x20000 else 0x40000
 mu.mem_write(0x1000, b"\xA5" * (SYSHEAP_END - 0x1000))
+w32(0x2A6, 0x1400); w32(0x1400, SYSHEAP_END)       # SysZone, its bkLim
+# ROM-owned memory between BufPtr and the screen (e.g. driver variables)
+RESERVED = 0x800
+BUFPTR = SCREEN - RESERVED
+mu.mem_write(BUFPTR, b"\x5A" * RESERVED); w32(0x10C, BUFPTR)
 bootbuf = 0x200000 if RAM >= 0x400000 else 0x4000
 mu.mem_write(bootbuf, disk[:1024])
 assert disk[:2] == b"LK" and disk[6] == 0x44, "boot blocks not executable"
@@ -47,8 +61,16 @@ def trap(uc, intno, _):
         op = r16(cand)
         if op & 0xF000 == 0xA000: break
     else:
-        state["stop"] = "exception %d at 0x%x" % (intno, pc); uc.emu_stop(); return
+        # not an A-line trap: take the exception like a 68000 (vector intno)
+        at = pc - 2 if r16(pc - 2) == 0x4AFC else pc
+        sp = uc.reg_read(UC_M68K_REG_A7) - 6
+        w16(sp, uc.reg_read(UC_M68K_REG_SR)); w32(sp + 2, at)
+        uc.reg_write(UC_M68K_REG_A7, sp); uc.reg_write(UC_M68K_REG_SR, 0x2700)
+        uc.reg_write(UC_M68K_REG_PC, r32(intno * 4)); stats["exceptions"] = stats.get("exceptions", 0) + 1
+        return
     a0 = uc.reg_read(UC_M68K_REG_A0)
+    if a0 & 1:
+        state["stop"] = "ADDRESS ERROR: trap 0x%04x given odd record at 0x%x (pc 0x%x)" % (op, a0, cand); uc.emu_stop(); return
     if op == 0xA002:                                  # _Read
         assert SYSHEAP_END <= a0 or a0 < 0x1000 or True
         buf, cnt, off = r32(a0 + 32), r32(a0 + 36), r32(a0 + 46)
@@ -62,9 +84,22 @@ def trap(uc, intno, _):
         stats["events"] += 1
         w32(0x16A, r32(0x16A) + 1)
         if keys and stats["events"] % 3 == 0:
-            ch = ord(keys.pop(0)); ch = 13 if ch == 10 else ch
-            mu.mem_write(a0, struct.pack(">HIIhhH", 3, ch, r32(0x16A), 0, 0, 0))
-            uc.reg_write(UC_M68K_REG_D0, 0)
+            k = keys.pop(0)
+            if isinstance(k, tuple):
+                act, x, y = k
+                w16(0x830, y); w16(0x832, x); w32(0x828, (y << 16) | x)
+                if act == "down":
+                    mu.mem_write(0x172, b"\x00")
+                    mu.mem_write(a0, struct.pack(">HIIhhH", 1, 0, r32(0x16A), y, x, 0)); uc.reg_write(UC_M68K_REG_D0, 0)
+                elif act == "up":
+                    mu.mem_write(0x172, b"\x80")
+                    mu.mem_write(a0, struct.pack(">HIIhhH", 2, 0, r32(0x16A), y, x, 0)); uc.reg_write(UC_M68K_REG_D0, 0)
+                else:
+                    uc.reg_write(UC_M68K_REG_D0, 0xFFFFFFFF)
+            else:
+                ch = ord(k); ch = 13 if ch == 10 else ch
+                mu.mem_write(a0, struct.pack(">HIIhhH", 3, ch, r32(0x16A), 0, 0, 0))
+                uc.reg_write(UC_M68K_REG_D0, 0)
         else:
             uc.reg_write(UC_M68K_REG_D0, 0xFFFFFFFF)
             if not keys:
@@ -77,6 +112,16 @@ def trap(uc, intno, _):
     uc.reg_write(UC_M68K_REG_PC, cand + 2)
 
 mu.hook_add(UC_HOOK_INTR, trap)
+
+# the 68000 raises an address error (Sad Mac 0F0002) on word/long access at
+# an odd address; Unicorn does not, so check every access here
+from unicorn import UC_HOOK_MEM_READ, UC_HOOK_MEM_WRITE, UC_HOOK_MEM_FETCH
+def align(uc, access, addr, size, value, _):
+    if size > 1 and addr & 1 and not state["stop"]:
+        state["stop"] = "ADDRESS ERROR: %d-byte access at odd address 0x%x (pc 0x%x)" % (size, addr, uc.reg_read(UC_M68K_REG_PC))
+        uc.emu_stop()
+if not a.fast:
+    mu.hook_add(UC_HOOK_MEM_READ | UC_HOOK_MEM_WRITE, align)
 mu.reg_write(UC_M68K_REG_A7, SCREEN - 0x100)
 mu.reg_write(UC_M68K_REG_SR, 0x2000)
 pc = bootbuf + 2
@@ -91,7 +136,9 @@ for i in range(a.slices):
 fb = bytes(mu.mem_read(SCREEN, 64 * 342))
 from PIL import Image
 Image.frombytes("1", (512, 342), bytes(b ^ 0xFF for b in fb)).save(a.png)
+w32(0x1400, 0xA5A5A5A5)                              # our own bkLim marker
 heap = bytes(mu.mem_read(0x1000, SYSHEAP_END - 0x1000))
 if bootbuf < SYSHEAP_END: heap = heap[:bootbuf - 0x1000] + heap[bootbuf - 0x1000 + 1024:]
 print("system heap untouched:", heap.count(0xA5) == len(heap))
+print("ROM area above BufPtr untouched:", bytes(mu.mem_read(BUFPTR, RESERVED)).count(0x5A) == RESERVED)
 print("RAM %dK  screen 0x%x  stop: %s  pc 0x%x  %s" % (a.mem, SCREEN, state["stop"], pc, stats))

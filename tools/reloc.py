@@ -21,7 +21,7 @@ def convert(path):
     # (name, type, flags, addr, offset, size, link, info, addralign, entsize)
     alloc = [s for s in secs if s[2] & SHF_ALLOC]
     load = [s for s in alloc if s[1] == SHT_PROGBITS and s[5]]
-    imglen = max(s[3] + s[5] for s in load)
+    imglen = (max(s[3] + s[5] for s in load) + 3) & ~3   # reloc table stays aligned
     memsize = max(s[3] + s[5] for s in alloc)
     img = bytearray(imglen)
     for s in load:

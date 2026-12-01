@@ -5,11 +5,11 @@ A small Unix-like desktop operating system for the original 1984 Macintosh
 
 ![Linux84 desktop](docs/img/desk.png)
 
-**Version 0.1.1-alpha**. Download from the [`dist/`](dist) folder:
+**Version 0.1.2-alpha**. Download from the [`dist/`](dist) folder:
 
-* [`linux84-0.1.1-alpha.dsk`](dist/linux84-0.1.1-alpha.dsk): raw 400K floppy image (emulators)
-* [`linux84-0.1.1-alpha.image`](dist/linux84-0.1.1-alpha.image): DiskCopy 4.2 image (writing real floppies)
-* [`linux84-sdk-0.1.1-alpha.zip`](dist/linux84-sdk-0.1.1-alpha.zip): SDK for writing your own apps
+* [`linux84-0.1.2-alpha.dsk`](dist/linux84-0.1.2-alpha.dsk): raw 400K floppy image (emulators)
+* [`linux84-0.1.2-alpha.image`](dist/linux84-0.1.2-alpha.image): DiskCopy 4.2 image (writing real floppies)
+* [`linux84-sdk-0.1.2-alpha.zip`](dist/linux84-sdk-0.1.2-alpha.zip): SDK for writing your own apps
 * [`SHA256SUMS`](dist/SHA256SUMS)
 
 ## About the name
@@ -52,9 +52,9 @@ shell and BASIC in your terminal.
 
 ## Run
 
-* **Emulator:** open `linux84-0.1.1-alpha.dsk` in a 68000 Macintosh emulator
+* **Emulator:** open `linux84-0.1.2-alpha.dsk` in a 68000 Macintosh emulator
   such as Mini vMac. You need your own Macintosh ROM file.
-* **Real Macintosh:** write `linux84-0.1.1-alpha.image` to a 400K floppy with
+* **Real Macintosh:** write `linux84-0.1.2-alpha.image` to a 400K floppy with
   a flux tool (Greaseweazle, FluxEngine) and start the Mac with it inserted.
 
 ## How it boots
@@ -62,8 +62,8 @@ shell and BASIC in your terminal.
 1. The disk is a valid 400K MFS volume, so the ROM mounts it.
 2. `bbVersion` in the boot blocks is `0x4417`. The `0x44` tells the ROM to run
    our boot code instead of looking for a System file.
-3. The boot code places the kernel just below the screen buffer. This keeps it
-   clear of the ROM's low memory and system heap on 128K, 512K and Plus machines.
+3. The boot code places the kernel just below `BufPtr` (the top of memory the
+   ROM has not reserved), above the system heap, then lowers `BufPtr` past it.
    It reads the kernel with the ROM floppy driver and relocates it.
 4. The kernel keeps using the ROM's event queue (keyboard, mouse) and floppy driver.
 
@@ -89,10 +89,25 @@ ROM's system heap is never overwritten.
 ## Status
 
 Alpha. Tested with the host harness and the 68000 emulation above: boot blocks,
-relocation, desktop, shell, BASIC and SDK apps all run. Not yet tested on a real
-Macintosh or in a full emulator such as Mini vMac or MAME. The 0.1.0-alpha disk
-from the first upload did not boot, for three reasons: the boot code was not
-marked executable, the disk had no volume for the ROM to mount, and the boot
-code had a bad address. 0.1.1-alpha fixes all three.
+relocation, desktop, menus, shell, BASIC and SDK apps all run, and every memory
+access is checked for 68000 alignment. Not yet confirmed on a real Macintosh.
+
+History:
+
+* **0.1.0**: did not boot. The boot code was not marked executable, the disk had
+  no volume for the ROM to mount, and the boot code had an unrelocated address.
+* **0.1.1**: booted to a Sad Mac `0F0002` (address error) on a Mac 128K.
+* **0.1.2**: Ubuntu's `m68k-linux-gnu-gcc` assumes misaligned word and long
+  accesses are fine, which is wrong for the 68000. It merged byte loads into
+  `move.l` at odd addresses. The build now uses `-fno-store-merging
+  -fdisable-tree-bswap` and pads relocation tables to 4 bytes. The emulator test
+  checks alignment. Memory is now placed below `BufPtr`, the Mac's top of free
+  memory, instead of directly below the screen.
+
+If it still crashes, Linux84 shows its own crash screen in place of a Sad Mac.
+Line 1 is `stage kernel-base`; line 2 is the vector number and the CPU's
+exception frame. Stages: `2` loader, `3` relocating, `4` kernel running, `E` not
+enough memory, `D000xxxx` disk read error xxxx. The `crashtest` command shows
+this screen on purpose.
 
 See [docs/manual.html](docs/manual.html) for the user's guide.

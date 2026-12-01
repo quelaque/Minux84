@@ -1,4 +1,4 @@
-# Linux84 SDK 0.1.1-alpha
+# Linux84 SDK 0.1.2-alpha
 
 Write your own programs for Linux84 in C, build them with GCC, and put them on a
 bootable 400K floppy together with the OS.
@@ -51,6 +51,9 @@ int main(const l84_api *os, int argc, char **argv)
 ```
 
 * There is no C library. Use the `os` table for all I/O.
+* Keep the SDK's compiler flags. `-fno-store-merging -fdisable-tree-bswap` stop
+  GCC from merging byte accesses into word or long accesses at odd addresses,
+  which crash a 68000 (address error).
 * `int` is 32 bits. Multiply and divide work through `lib/l84rt.c`.
 * Code + data + `.bss` must fit in 16 KB. The stack is shared with the system.
 * Draw anywhere on the 512x342 screen. Call `os->redraw()` before returning if
