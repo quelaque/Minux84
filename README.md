@@ -5,11 +5,12 @@ A small Unix-like desktop operating system for the original 1984 Macintosh
 
 ![Linux84 desktop](docs/img/desk.png)
 
-**Version 0.1.1-alpha**. Downloads are on the GitHub Releases page:
+**Version 0.1.1-alpha**. Download from the [`dist/`](dist) folder:
 
-* `linux84-0.1.1-alpha.dsk`: raw 400K floppy image (emulators)
-* `linux84-0.1.1-alpha.image`: DiskCopy 4.2 image (writing real floppies)
-* `linux84-sdk-0.1.1-alpha.zip`: SDK for writing your own apps
+* [`linux84-0.1.1-alpha.dsk`](dist/linux84-0.1.1-alpha.dsk): raw 400K floppy image (emulators)
+* [`linux84-0.1.1-alpha.image`](dist/linux84-0.1.1-alpha.image): DiskCopy 4.2 image (writing real floppies)
+* [`linux84-sdk-0.1.1-alpha.zip`](dist/linux84-sdk-0.1.1-alpha.zip): SDK for writing your own apps
+* [`SHA256SUMS`](dist/SHA256SUMS)
 
 ## About the name
 
