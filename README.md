@@ -5,11 +5,11 @@ A small Unix-like desktop operating system for the original 1984 Macintosh
 
 ![Linux84 desktop](docs/img/desk.png)
 
-**Version 0.1.5-alpha**. Download from the [`dist/`](dist) folder:
+**Version 0.1.6-alpha**. Download from the [`dist/`](dist) folder:
 
-* [`linux84-0.1.5-alpha.dsk`](dist/linux84-0.1.5-alpha.dsk): raw 400K floppy image (emulators)
-* [`linux84-0.1.5-alpha.image`](dist/linux84-0.1.5-alpha.image): DiskCopy 4.2 image (writing real floppies)
-* [`linux84-sdk-0.1.5-alpha.zip`](dist/linux84-sdk-0.1.5-alpha.zip): SDK for writing your own apps
+* [`linux84-0.1.6-alpha.dsk`](dist/linux84-0.1.6-alpha.dsk): raw 400K floppy image (emulators)
+* [`linux84-0.1.6-alpha.image`](dist/linux84-0.1.6-alpha.image): DiskCopy 4.2 image (writing real floppies)
+* [`linux84-sdk-0.1.6-alpha.zip`](dist/linux84-sdk-0.1.6-alpha.zip): SDK for writing your own apps
 * [`SHA256SUMS`](dist/SHA256SUMS)
 
 ## About the name
@@ -52,9 +52,9 @@ shell and BASIC in your terminal.
 
 ## Run
 
-* **Emulator:** open `linux84-0.1.5-alpha.dsk` in a 68000 Macintosh emulator
+* **Emulator:** open `linux84-0.1.6-alpha.dsk` in a 68000 Macintosh emulator
   such as Mini vMac. You need your own Macintosh ROM file.
-* **Real Macintosh:** write `linux84-0.1.5-alpha.image` to a 400K floppy with
+* **Real Macintosh:** write `linux84-0.1.6-alpha.image` to a 400K floppy with
   a flux tool (Greaseweazle, FluxEngine) and start the Mac with it inserted.
 
 ## How it boots
@@ -69,7 +69,8 @@ shell and BASIC in your terminal.
    VIA interrupts and the floppy motor. From then on it makes **no ROM calls**.
    It drives the hardware itself:
    * the keyboard (M0110 protocol on the VIA shift register)
-   * the mouse (quadrature on the SCC DCD inputs and VIA port B)
+   * the mouse (quadrature on the SCC DCD inputs and VIA port B, or the
+     `MTemp`/`RawMouse` globals that emulators with an absolute mouse write)
    * time (the VIA's 60 Hz VBL and 1 Hz flags)
 
 The approach follows [Nugget Linux](https://github.com/ActionRetro/nugget-linux),
@@ -131,6 +132,11 @@ History:
   to read the disk at boot. After that the kernel masks interrupts and drives
   the keyboard, mouse and timing itself, from documented hardware protocols.
   The emulator test now models that hardware rather than ROM calls.
+* **0.1.6**: 0.1.5 booted on Infinite Mac with a working keyboard and mouse
+  button, but the pointer did not move. Emulators with an "absolute" mouse
+  (Mini vMac, Infinite Mac) write the position into the low-memory globals
+  `MTemp`/`RawMouse` instead of making quadrature signals. The kernel now
+  reads both: the signals on a real Mac, the globals in such emulators.
 
 If it still crashes, Linux84 shows its own crash screen in place of a Sad Mac:
 

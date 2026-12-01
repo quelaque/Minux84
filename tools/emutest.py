@@ -31,6 +31,8 @@ ap.add_argument("--keys", default="")
 ap.add_argument("--slices", type=int, default=6000)
 ap.add_argument("--fast", action="store_true", help="skip the odd-address check")
 ap.add_argument("--elf", default="build/kernel.elf", help="kernel ELF, to check the kernel's own mouse position")
+ap.add_argument("--absmouse", action="store_true",
+                help="move the mouse like Mini vMac / Infinite Mac: write MTemp/RawMouse, no quadrature")
 a = ap.parse_args()
 disk = open(a.disk, "rb").read()
 
@@ -66,7 +68,7 @@ w16 = lambda ad, v: mu.mem_write(ad, struct.pack(">H", v & 0xFFFF))
 r32 = lambda ad: struct.unpack(">I", mu.mem_read(ad, 4))[0]
 r16 = lambda ad: struct.unpack(">H", mu.mem_read(ad, 2))[0]
 w32(0x108, RAM); w32(0x824, SCREEN); w16(0x210, 1); w32(0x16A, 0); w32(0x20C, 3_900_000_000)
-w16(0x830, 171); w16(0x832, 256)                    # Mouse (v, h) as the ROM left it
+for ad in (0x828, 0x82C, 0x830): w16(ad, 171); w16(ad + 2, 256)   # MTemp, RawMouse, Mouse (v, h)
 SYSHEAP_END = 0x5800 if RAM <= 0x20000 else 0x40000
 mu.mem_write(0x1000, b"\xA5" * (SYSHEAP_END - 0x1000))   # ROM's system heap: must survive
 w32(0x2A6, 0x1400); w32(0x1400, SYSHEAP_END)        # SysZone, its bkLim
@@ -157,6 +159,10 @@ def mouse_step():
         if mouse.get("held", 0) < 4: mouse["held"] = mouse.get("held", 0) + 1; return
         mouse["held"] = 0; mouse["btn"] = item[1]; script.pop(0); return
     _, tx, ty = item
+    if a.absmouse:                                       # jump there via low memory
+        mouse["x"], mouse["y"] = tx, ty
+        w16(0x828, ty); w16(0x82A, tx); w16(0x82C, ty); w16(0x82E, tx)
+        script.pop(0); return
     if mouse["x"] != tx:                                 # X1 changes; X2 gives direction
         d = 1 if tx > mouse["x"] else -1
         mouse["x1"] ^= 1; mouse["x2"] = mouse["x1"] ^ 1 if d > 0 else mouse["x1"]
