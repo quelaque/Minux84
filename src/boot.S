@@ -1,4 +1,4 @@
-/* Linux84 boot blocks (blocks 0-1 of the floppy).
+/* Minux84 boot blocks (blocks 0-1 of the floppy).
  *
  * The Mac ROM mounts the disk's (MFS) volume, reads these 1024 bytes and,
  * because the high byte of bbVersion is 0x44, calls bbEntry (offset 2).

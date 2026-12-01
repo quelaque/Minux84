@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Boot a Linux84 floppy image on an emulated 68000 (Unicorn) and save the
+"""Boot a Minux84 floppy image on an emulated 68000 (Unicorn) and save the
 screen as a PNG.
 
 What is modelled:
-  * the ROM only as far as Linux84 uses it: the low-memory globals at boot and
+  * the ROM only as far as Minux84 uses it: the low-memory globals at boot and
     _Read (the .Sony driver). Any other A-line trap is an error, and so is any
     ROM call after the kernel has masked interrupts.
   * the hardware the kernel drives itself: the 6522 VIA (IFR/IER rules, the
@@ -228,7 +228,7 @@ def trap(uc, intno, _):
         st["stop"] = "ROM call 0x%04x after the kernel took over (pc 0x%x)" % (op, cand); uc.emu_stop(); return
     a0 = uc.reg_read(UC_M68K_REG_A0)
     if op != 0xA002:
-        st["stop"] = "ROM call 0x%04x at 0x%x: Linux84 should only use _Read" % (op, cand); uc.emu_stop(); return
+        st["stop"] = "ROM call 0x%04x at 0x%x: Minux84 should only use _Read" % (op, cand); uc.emu_stop(); return
     if a0 & 1:
         st["stop"] = "_Read given an odd parameter block 0x%x" % a0; uc.emu_stop(); return
     buf, cnt, off = r32(a0 + 32), r32(a0 + 36), r32(a0 + 46)

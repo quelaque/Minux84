@@ -1,11 +1,11 @@
-<title>Linux84 User's Guide</title>
+<title>Minux84 User's Guide</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,600;0,700;1,400&family=Pixelify+Sans:wght@400;600&display=swap" rel="stylesheet">
 <style>
 /* VOICE work: a 1984 owner's guide, printed in black on white
    IDEA the manual that came in the box, read inside a period desktop window
-   PICTURE the real Linux84 screen, pixel for pixel, in a window frame
+   PICTURE the real Minux84 screen, pixel for pixel, in a window frame
    COLOUR one-bit: white paper, black ink, 50% dither gray desktop
    TYPE Pixelify Sans for window chrome, EB Garamond for the printed text
    LAYOUT menu bar, then one window holding the guide; screen shot full width under the title */
@@ -64,21 +64,21 @@ footer{margin-top:52px;padding-top:12px;border-top:3px double #000;font-size:15p
 <nav class="menubar ui" aria-label="Sections">
   <svg width="18" height="16" viewBox="0 0 16 12" aria-hidden="true"><path d="M5 0h5v1h1v1h1v2H11v1h1v1h1v4h-1v1h-1v1H9v-1H6v1H4v-1H3v-1H2V6h1V5h1V4H3V2h1V1h1z"/><path fill="#fff" d="M5 2h1v1H5zm3 0h1v1H8zM5 6h4v1h1v3H9v1H5v-1H4V7h1z"/></svg>
   <a href="#install">File</a><a href="#desktop">Edit</a><a href="#commands">View</a><a href="#basic">Special</a><a href="#sdk">SDK</a>
-  <span class="clock">v0.1.6&#8209;alpha</span>
+  <span class="clock">v0.2.0&#8209;alpha</span>
 </nav>
 
 <div class="desk">
 <article class="win">
-  <div class="title"><div class="close" aria-hidden="true"></div><span>Linux84 User's Guide</span></div>
+  <div class="title"><div class="close" aria-hidden="true"></div><span>Minux84 User's Guide</span></div>
   <div class="body">
 
-<h1>Linux84 User's Guide</h1>
-<p class="lede">Linux84 gives the 1984 Macintosh a Unix-style desktop: a Terminal with familiar commands, a built-in BASIC, and apps you write yourself. It all starts from one 400K disk.</p>
+<h1>Minux84 User's Guide</h1>
+<p class="lede">Minux84 gives the 1984 Macintosh a Unix-style desktop: a Terminal with familiar commands, a built-in BASIC, and apps you write yourself. It all starts from one 400K disk.</p>
 
-<figure class="shot"><img src="img/desk.png" alt="The Linux84 desktop: a menu bar, a Terminal window showing neofetch and ls, a disk icon and a Trash can" width="512" height="342">
-<figcaption>The Linux84 desktop. Version 0.1.6-alpha.</figcaption></figure>
+<figure class="shot"><img src="img/desk.png" alt="The Minux84 desktop: a menu bar, a Terminal window showing neofetch and ls, a disk icon and a Trash can" width="512" height="342">
+<figcaption>The Minux84 desktop. Version 0.2.0-alpha.</figcaption></figure>
 
-<div class="note"><b>About this release.</b> This is an alpha version. Start-up, the desktop, the Terminal, BASIC and apps have been tested on an emulated 68000 with a model of the Macintosh hardware (keyboard, mouse, timers), in 128K, 512K and 4 MB memory. They have not yet been tried on a real Macintosh. Linux84 is its own small system. It does not contain the Linux kernel, which needs about 4 MB of memory; the 1984 Macintosh has 128K.</div>
+<div class="note"><b>About this release.</b> This is an alpha version. Start-up, the desktop, the Terminal, BASIC and apps have been tested on an emulated 68000 with a model of the Macintosh hardware (keyboard, mouse, timers), in 128K, 512K and 4 MB memory. They have not yet been tried on a real Macintosh. Minux84 is its own small system. It does not contain the Linux kernel, which needs about 4 MB of memory; the 1984 Macintosh has 128K.</div>
 
 <h2 id="get">What you need</h2>
 <div class="spec">
@@ -91,47 +91,47 @@ footer{margin-top:52px;padding-top:12px;border-top:3px double #000;font-size:15p
 
 <h3>Downloads</h3>
 <div class="dl">
-  <a class="btn" href="https://github.com/quelaque/Linux84/raw/claude/modest-goldberg-2zjcpk/dist/linux84-0.1.6-alpha.dsk"><b>Linux84 Disk (.dsk)</b><small>400K raw image, for emulators</small></a>
-  <a class="btn" href="https://github.com/quelaque/Linux84/raw/claude/modest-goldberg-2zjcpk/dist/linux84-0.1.6-alpha.image"><b>Linux84 Disk (.image)</b><small>DiskCopy 4.2, for writing a floppy</small></a>
-  <a class="btn" href="https://github.com/quelaque/Linux84/raw/claude/modest-goldberg-2zjcpk/dist/linux84-sdk-0.1.6-alpha.zip"><b>Linux84 SDK (.zip)</b><small>Headers, libraries, examples, tools</small></a>
+  <a class="btn" href="https://github.com/quelaque/Minux84/raw/claude/modest-goldberg-2zjcpk/dist/minux84-0.2.0-alpha.dsk"><b>Minux84 Disk (.dsk)</b><small>400K raw image, for emulators</small></a>
+  <a class="btn" href="https://github.com/quelaque/Minux84/raw/claude/modest-goldberg-2zjcpk/dist/minux84-0.2.0-alpha.image"><b>Minux84 Disk (.image)</b><small>DiskCopy 4.2, for writing a floppy</small></a>
+  <a class="btn" href="https://github.com/quelaque/Minux84/raw/claude/modest-goldberg-2zjcpk/dist/minux84-sdk-0.2.0-alpha.zip"><b>Minux84 SDK (.zip)</b><small>Headers, libraries, examples, tools</small></a>
 </div>
-<p>All files and their SHA-256 checksums are in the <a href="https://github.com/quelaque/Linux84/tree/claude/modest-goldberg-2zjcpk/dist">dist folder</a> of the source repository.</p>
+<p>All files and their SHA-256 checksums are in the <a href="https://github.com/quelaque/Minux84/tree/claude/modest-goldberg-2zjcpk/dist">dist folder</a> of the source repository.</p>
 
 <h2 id="install">Making a startup disk</h2>
 <h3>With an emulator</h3>
 <ol class="steps">
-  <li>Download <code>linux84-0.1.6-alpha.dsk</code>.</li>
+  <li>Download <code>minux84-0.2.0-alpha.dsk</code>.</li>
   <li>Start the emulator with your ROM file.</li>
-  <li>Drag the disk image onto the emulator window. Linux84 starts up.</li>
+  <li>Drag the disk image onto the emulator window. Minux84 starts up.</li>
 </ol>
 <h3>With a real Macintosh</h3>
 <ol class="steps">
-  <li>Download <code>linux84-0.1.6-alpha.image</code>.</li>
+  <li>Download <code>minux84-0.2.0-alpha.image</code>.</li>
   <li>Write it to a 400K disk using a flux tool such as Greaseweazle or FluxEngine.</li>
   <li>Switch off the Macintosh, insert the disk, and switch it on.</li>
 </ol>
 
 <h2 id="start">Starting up</h2>
-<p>The disk drive reads for a moment and stops, then a smiling computer appears. Then a box reads <i>Welcome to Linux84</i>, and the desktop opens with the Terminal ready for you to type. Startup takes a few seconds. To see the system's startup messages later, type <code>dmesg</code>.</p>
+<p>The disk drive reads for a moment and stops, then a smiling computer appears. Then a box reads <i>Welcome to Minux84</i>, and the desktop opens with the Terminal ready for you to type. Startup takes a few seconds. To see the system's startup messages later, type <code>dmesg</code>.</p>
 
 <h2 id="desktop">The desktop</h2>
 <p>To open a menu, press the mouse button on its name in the menu bar. Keep the button down, move to a command, and release. Commands shown in gray are not available in this version.</p>
 <div class="scroll"><table class="stack">
   <thead><tr><th>Menu</th><th>Commands</th></tr></thead>
   <tbody>
-  <tr><td data-l="Menu">Penguin</td><td data-l="Commands">About Linux84&hellip; shows the version. Command List types <code>help</code> for you.</td></tr>
-  <tr><td data-l="Menu">File</td><td data-l="Commands">New Terminal clears the window. BASIC starts Linux84 BASIC.</td></tr>
+  <tr><td data-l="Menu">Penguin</td><td data-l="Commands">About Minux84&hellip; shows the version. Command List types <code>help</code> for you.</td></tr>
+  <tr><td data-l="Menu">File</td><td data-l="Commands">New Terminal clears the window. BASIC starts Minux84 BASIC.</td></tr>
   <tr><td data-l="Menu">Edit</td><td data-l="Commands">Undo, Cut, Copy and Paste are reserved for a later version.</td></tr>
   <tr><td data-l="Menu">View</td><td data-l="Commands">Runs <code>neofetch</code>, <code>ls -l</code>, <code>uname -a</code> or <code>date</code>.</td></tr>
   <tr><td data-l="Menu">Special</td><td data-l="Commands">Clear Screen, Restart and Shut Down.</td></tr>
   </tbody></table></div>
-<p>Click the <b>Linux84</b> disk icon to list the top folder (<code>ls /</code>). Click the <b>Trash</b> to list <code>/tmp</code>. The clock in the top right corner shows the Macintosh's time.</p>
+<p>Click the <b>Minux84</b> disk icon to list the top folder (<code>ls /</code>). Click the <b>Trash</b> to list <code>/tmp</code>. The clock in the top right corner shows the Macintosh's time.</p>
 
 <h2 id="terminal">Using the Terminal</h2>
-<p>The prompt <code>user@linux84:/home/user$</code> shows the current folder. Type a command and press <kbd>Return</kbd>. Use <kbd>Backspace</kbd> to correct a mistake. To save a command's output in a file, add <code>&gt; file</code>. Use <code>&gt;&gt; file</code> to add to the end of a file instead.</p>
-<pre>user@linux84:/home/user$ echo Hello, world &gt; note.txt
-user@linux84:/home/user$ ls -l &gt;&gt; note.txt
-user@linux84:/home/user$ cat note.txt</pre>
+<p>The prompt <code>user@minux84:/home/user$</code> shows the current folder. Type a command and press <kbd>Return</kbd>. Use <kbd>Backspace</kbd> to correct a mistake. To save a command's output in a file, add <code>&gt; file</code>. Use <code>&gt;&gt; file</code> to add to the end of a file instead.</p>
+<pre>user@minux84:/home/user$ echo Hello, world &gt; note.txt
+user@minux84:/home/user$ ls -l &gt;&gt; note.txt
+user@minux84:/home/user$ cat note.txt</pre>
 <p>Your files live in memory. They disappear when you restart or switch off the computer. Each file holds up to 320 characters, and the disk holds up to 32 files and folders.</p>
 
 <h2 id="commands">Command reference</h2>
@@ -157,7 +157,7 @@ user@linux84:/home/user$ cat note.txt</pre>
   </tbody></table></div>
 <p>Programs in <code>/apps</code> run when you type their name, for example <code>hello</code> or <code>sketch</code>.</p>
 
-<h2 id="basic">Linux84 BASIC</h2>
+<h2 id="basic">Minux84 BASIC</h2>
 <div class="pair">
   <div>
     <p>Type <code>basic</code> to start. Lines that begin with a number are stored as a program. Lines without a number run at once. Variables are the letters A to Z and hold whole numbers. Press <kbd>&#8984;</kbd>+<kbd>.</kbd> to stop a running program.</p>
@@ -186,10 +186,10 @@ user@linux84:/home/user$ cat note.txt</pre>
 <p>Two programs come on the disk: <code>basic hello.bas</code> and <code>basic guess.bas</code>, a number guessing game.</p>
 
 <h2 id="sdk">Writing your own programs</h2>
-<p>The Linux84 SDK lets you write apps in C and put them on a startup disk. You need a Linux computer with the <code>gcc-m68k-linux-gnu</code> cross compiler and Python 3. Unpack the SDK and type <code>make</code>. You get a new disk image with the example apps in <code>/apps</code>.</p>
-<pre>#include &lt;linux84.h&gt;
+<p>The Minux84 SDK lets you write apps in C and put them on a startup disk. You need a Linux computer with the <code>gcc-m68k-linux-gnu</code> cross compiler and Python 3. Unpack the SDK and type <code>make</code>. You get a new disk image with the example apps in <code>/apps</code>.</p>
+<pre>#include &lt;minux84.h&gt;
 
-int main(const l84_api *os, int argc, char **argv)
+int main(const m84_api *os, int argc, char **argv)
 {
     os-&gt;puts("Hello, Macintosh!\n");
     return 0;
@@ -205,13 +205,13 @@ int main(const l84_api *os, int argc, char **argv)
   <tbody>
   <tr><td data-l="What you see">Black and white stripes at startup</td><td data-l="What to do">The disk could not be read. Write the image again, or try another disk.</td></tr>
   <tr><td data-l="What you see">A disk with a question mark</td><td data-l="What to do">The Macintosh did not find a startup disk. Check that the disk is a 400K disk and that it went in fully.</td></tr>
-  <tr><td data-l="What you see">A white screen with two lines of numbers</td><td data-l="What to do">Linux84 stopped with an error. Take a photo of the screen and report it: the numbers show where it happened.</td></tr>
+  <tr><td data-l="What you see">A white screen with two lines of numbers</td><td data-l="What to do">Minux84 stopped with an error. Take a photo of the screen and report it: the numbers show where it happened.</td></tr>
   <tr><td data-l="What you see"><code>command not found</code></td><td data-l="What to do">Check the spelling. Type <code>help</code> for the list.</td></tr>
   <tr><td data-l="What you see"><code>No space left on device</code></td><td data-l="What to do">Remove files you no longer need with <code>rm</code>.</td></tr>
   <tr><td data-l="What you see"><code>?SYNTAX ERROR IN 20</code></td><td data-l="What to do">Line 20 of your BASIC program has a mistake. Type <code>LIST</code> to check it.</td></tr>
   </tbody></table></div>
 
-<footer>Linux84 0.1.6-alpha. Free software; source code at <a href="https://github.com/quelaque/Linux84">github.com/quelaque/Linux84</a>. Macintosh is a trademark of its owner. Linux84 is not affiliated with Apple or with the Linux project.</footer>
+<footer>Minux84 0.2.0-alpha. Free software; source code at <a href="https://github.com/quelaque/Minux84">github.com/quelaque/Minux84</a>. Macintosh is a trademark of its owner. Minux84 is not affiliated with Apple or with the Linux project.</footer>
   </div>
 </article>
 </div>

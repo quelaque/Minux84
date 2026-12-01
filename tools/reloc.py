@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Turn a static m68k ELF linked at address 0 with -Wl,-q into a Linux84
+"""Turn a static m68k ELF linked at address 0 with -Wl,-q into a Minux84
 relocatable blob:
 
     image | reloc offsets (u32 BE each) | nrel | imglen | memsize   (u32 BE)
 
 The loader copies the blob to any address `base`, adds `base` to the 32-bit
 word at every reloc offset, and jumps to base+0. memsize includes .bss.
-usage: reloc.py in.elf out.l84"""
+usage: reloc.py in.elf out.m84"""
 import struct, sys
 
 R_68K_NONE, R_68K_32, R_68K_PC32, R_68K_PC16, R_68K_PC8 = 0, 1, 4, 5, 6

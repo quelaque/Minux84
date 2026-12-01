@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Build a bootable 400K Linux84 floppy: raw .dsk + DiskCopy 4.2 .image.
+"""Build a bootable 400K Minux84 floppy: raw .dsk + DiskCopy 4.2 .image.
 
-usage: mkdisk.py boot.bin kernel.l84 out_basename [app.l84 ...]
+usage: mkdisk.py boot.bin kernel.m84 out_basename [app.m84 ...]
 
 The disk is a valid MFS volume (readable by every 68000 Mac ROM) named
-"Linux84" holding one invisible file, "Linux84 System", whose data fork is
+"Minux84" holding one invisible file, "Minux84 System", whose data fork is
 the payload. The ROM mounts the volume, then runs our boot blocks, which read
 the kernel straight from the payload's disk offset.
 
@@ -42,7 +42,7 @@ def main():
     # payload: kernel, app directory, apps
     pay = bytearray(APPDIR - PAYLOAD)
     pay[:len(k)] = k
-    d = bytearray(512); d[0:8] = b"L84APPS\0"; struct.pack_into(">H", d, 8, len(apps))
+    d = bytearray(512); d[0:8] = b"M84APPS\0"; struct.pack_into(">H", d, 8, len(apps))
     assert len(apps) <= 20, "max 20 apps"
     data = bytearray()
     pos = APPDIR + 512
@@ -69,7 +69,7 @@ def main():
     # MFS master directory block (block 2) + 12-bit allocation map
     now = (int(time.time()) + 2082844800) & 0xFFFFFFFF
     mdb = bytearray(1024)
-    vn = b"Linux84"
+    vn = b"Minux84"
     struct.pack_into(">HIIHHHHHIIHIH", mdb, 0, 0xD2D7, now, 0, 0, 1, DIR_START, DIR_LEN,
                      AL_BLOCKS, AL_SIZE, 8192, AL_START, 17, AL_BLOCKS - nblk)
     mdb[36] = len(vn); mdb[37:37+len(vn)] = vn
@@ -83,9 +83,9 @@ def main():
     img[1024:2048] = mdb
 
     # file directory entry
-    name = b"Linux84 System"
+    name = b"Minux84 System"
     fe = bytearray(51 + len(name)); fe += bytes(len(fe) % 2)
-    finfo = b"l84k" + b"L84!" + struct.pack(">HIH", 0x4000, 0, 0)  # invisible
+    finfo = b"m84k" + b"M84!" + struct.pack(">HIH", 0x4000, 0, 0)  # invisible
     struct.pack_into(">BB16sIHIIHIIII", fe, 0, 0x80, 0, finfo, 16, 2,
                      len(pay), nblk * AL_SIZE, 0, 0, 0, now, now)
     fe[50] = len(name); fe[51:51+len(name)] = name

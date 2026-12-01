@@ -9,6 +9,6 @@ SECTIONS {
   .bss : { *(.bss*) *(COMMON) }
   . = ALIGN(4);
   __bss_end = .;
-  ASSERT(__bss_end <= 0x4000, "Linux84 app is larger than 16 KB")
+  ASSERT(__bss_end <= 0x4000, "Minux84 app is larger than 16 KB")
   /DISCARD/ : { *(.comment) *(.note*) *(.eh_frame*) }
 }

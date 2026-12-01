@@ -1,11 +1,11 @@
-/* hello - the smallest interactive Linux84 app */
-#include <linux84.h>
+/* hello - the smallest interactive Minux84 app */
+#include <minux84.h>
 
-int main(const l84_api *os, int argc, char **argv)
+int main(const m84_api *os, int argc, char **argv)
 {
     char name[32];
     int i;
-    os->puts("Hello from a Linux84 SDK app!\n");
+    os->puts("Hello from a Minux84 SDK app!\n");
     os->puts("argv:");
     for (i = 0; i < argc; i++) { os->putc(' '); os->puts(argv[i]); }
     os->putc('\n');

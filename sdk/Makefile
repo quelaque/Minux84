@@ -1,5 +1,5 @@
-# Linux84 SDK 0.1.6-alpha - build apps and a bootable floppy with them.
-#   make                    build every app in $(SRC) and build/linux84.dsk
+# Minux84 SDK 0.2.0-alpha - build apps and a bootable floppy with them.
+#   make                    build every app in $(SRC) and build/minux84.dsk
 #   make SRC=myapps         use your own source folder (one .c file = one app)
 CROSS  ?= m68k-linux-gnu-
 CC      = $(CROSS)gcc
@@ -10,15 +10,15 @@ LDFLAGS = -T lib/app.ld -Wl,-q -Wl,--no-dynamic-linker -static
 SRC    ?= examples
 APPS    = $(basename $(notdir $(wildcard $(SRC)/*.c)))
 
-all: build/linux84.dsk
+all: build/minux84.dsk
 
-build/%.l84: $(SRC)/%.c lib/crt0.S lib/l84rt.c lib/app.ld include/linux84.h
+build/%.m84: $(SRC)/%.c lib/crt0.S lib/m84rt.c lib/app.ld include/minux84.h
 	mkdir -p build
-	$(CC) $(CFLAGS) $(LDFLAGS) lib/crt0.S lib/l84rt.c $< -o build/$*.elf
+	$(CC) $(CFLAGS) $(LDFLAGS) lib/crt0.S lib/m84rt.c $< -o build/$*.elf
 	python3 tools/reloc.py build/$*.elf $@
 
-build/linux84.dsk: $(APPS:%=build/%.l84)
-	python3 tools/mkdisk.py bin/boot.bin bin/kernel.l84 build/linux84 $^
+build/minux84.dsk: $(APPS:%=build/%.m84)
+	python3 tools/mkdisk.py bin/boot.bin bin/kernel.m84 build/minux84 $^
 
 clean:
 	rm -rf build

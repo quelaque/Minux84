@@ -1,4 +1,4 @@
-/* crt0 for Linux84 apps: clear .bss, then tail-jump to main so that
+/* crt0 for Minux84 apps: clear .bss, then tail-jump to main so that
  * main(os, argc, argv) receives the kernel's arguments and returns to it. */
         .section .text.start,"ax"
         .globl _start

@@ -1,23 +1,24 @@
-# Linux84
+# Minux84
 
 A small Unix-like desktop operating system for the original 1984 Macintosh
 (Motorola 68000, 128K RAM). It boots from a single 400K floppy.
 
-![Linux84 desktop](docs/img/desk.png)
+![Minux84 desktop](docs/img/desk.png)
 
-**Version 0.1.6-alpha**. Download from the [`dist/`](dist) folder:
+**Version 0.2.0-alpha**. Download from the [`dist/`](dist) folder:
 
-* [`linux84-0.1.6-alpha.dsk`](dist/linux84-0.1.6-alpha.dsk): raw 400K floppy image (emulators)
-* [`linux84-0.1.6-alpha.image`](dist/linux84-0.1.6-alpha.image): DiskCopy 4.2 image (writing real floppies)
-* [`linux84-sdk-0.1.6-alpha.zip`](dist/linux84-sdk-0.1.6-alpha.zip): SDK for writing your own apps
+* [`minux84-0.2.0-alpha.dsk`](dist/minux84-0.2.0-alpha.dsk): raw 400K floppy image (emulators)
+* [`minux84-0.2.0-alpha.image`](dist/minux84-0.2.0-alpha.image): DiskCopy 4.2 image (writing real floppies)
+* [`minux84-sdk-0.2.0-alpha.zip`](dist/minux84-sdk-0.2.0-alpha.zip): SDK for writing your own apps
 * [`SHA256SUMS`](dist/SHA256SUMS)
 
 ## About the name
 
-Linux84 does **not** run the Linux kernel. Mainline Linux can run on a 68000
+Minux84 means "mini Unix for the 1984 Macintosh". It was called Linux84 up to
+0.1.6. It does **not** run the Linux kernel. Mainline Linux can run on a 68000
 without an MMU, but it needs about 4 MB of RAM: [Nugget Linux](https://github.com/ActionRetro/nugget-linux)
-does this on a 4 MB Macintosh Plus. The 1984 Macintosh has 128 KB. Linux84 is
-its own 22 KB kernel that brings the Linux look and command set to that machine.
+does this on a 4 MB Macintosh Plus. The 1984 Macintosh has 128 KB. Minux84 is
+its own 24 KB kernel that brings a Unix look and command set to that machine.
 
 ## Features
 
@@ -28,7 +29,7 @@ its own 22 KB kernel that brings the Linux look and command set to that machine.
 * Shell commands: `ls [-l] cd pwd cat head echo touch mkdir rmdir rm [-r] cp mv
   wc clear uname [-a] whoami hostname date uptime free df ps dmesg neofetch
   history about reboot shutdown help`. Redirect output with `>` and `>>`.
-* **Linux84 BASIC**, an integer BASIC with `PRINT INPUT LET IF/THEN GOTO GOSUB
+* **Minux84 BASIC**, an integer BASIC with `PRINT INPUT LET IF/THEN GOTO GOSUB
   RETURN FOR/NEXT/STEP END REM CLS BEEP RND() ABS()` and `NEW LIST RUN SAVE LOAD`.
 * **SDK**: write apps in C (`sdk/`). Apps on the floppy show up in `/apps` and
   run by name.
@@ -46,15 +47,15 @@ make
 make release
 ```
 
-`make` builds `build/linux84.dsk`. `make release` also fills `dist/` with the
+`make` builds `build/minux84.dsk`. `make release` also fills `dist/` with the
 release files and the SDK zip. `make host` builds a test harness that runs the
 shell and BASIC in your terminal.
 
 ## Run
 
-* **Emulator:** open `linux84-0.1.6-alpha.dsk` in a 68000 Macintosh emulator
+* **Emulator:** open `minux84-0.2.0-alpha.dsk` in a 68000 Macintosh emulator
   such as Mini vMac. You need your own Macintosh ROM file.
-* **Real Macintosh:** write `linux84-0.1.6-alpha.image` to a 400K floppy with
+* **Real Macintosh:** write `minux84-0.2.0-alpha.image` to a 400K floppy with
   a flux tool (Greaseweazle, FluxEngine) and start the Mac with it inserted.
 
 ## How it boots
@@ -75,7 +76,7 @@ shell and BASIC in your terminal.
 
 The approach follows [Nugget Linux](https://github.com/ActionRetro/nugget-linux),
 which runs on a real Mac Plus. Its keyboard and mouse drivers were the
-reference for the hardware sequences (Linux84's code is its own).
+reference for the hardware sequences (Minux84's code is its own).
 
 ## Testing
 
@@ -83,7 +84,7 @@ reference for the hardware sequences (Linux84's code is its own).
 make host
 ```
 ```bash
-python3 tools/emutest.py build/linux84.dsk shot.png --mem 128 --keys 'ls\nhello\nAda\n'
+python3 tools/emutest.py build/minux84.dsk shot.png --mem 128 --keys 'ls\nhello\nAda\n'
 ```
 
 `make host` builds a test harness that runs the shell and BASIC in your terminal.
@@ -137,8 +138,11 @@ History:
   (Mini vMac, Infinite Mac) write the position into the low-memory globals
   `MTemp`/`RawMouse` instead of making quadrature signals. The kernel now
   reads both: the signals on a real Mac, the globals in such emulators.
+* **0.2.0**: renamed from Linux84 to Minux84. The SDK header is `minux84.h`,
+  the API prefix is `m84_`/`M84_`, and apps are `.m84` files. Apps built with
+  the 0.1 SDK must be rebuilt.
 
-If it still crashes, Linux84 shows its own crash screen in place of a Sad Mac:
+If it still crashes, Minux84 shows its own crash screen in place of a Sad Mac:
 
 | Line | Contents |
 | --- | --- |

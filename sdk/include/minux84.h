@@ -1,37 +1,37 @@
-/* linux84.h - Linux84 SDK public API (version 1, 0.1.6-alpha)
+/* minux84.h - Minux84 SDK public API (version 1, 0.2.0-alpha)
  *
- * A Linux84 app is a relocatable 68000 binary (.l84, made by tools/reloc.py).
+ * A Minux84 app is a relocatable 68000 binary (.m84, made by tools/reloc.py).
  * The kernel loads it into a 16 KB area below the screen, relocates it and calls
- *     int main(const l84_api *os, int argc, char **argv);
+ *     int main(const m84_api *os, int argc, char **argv);
  * Everything the app can do with the system goes through the `os` table.  */
-#ifndef LINUX84_H
-#define LINUX84_H
+#ifndef MINUX84_H
+#define MINUX84_H
 
-#define L84_MAGIC        0x4C383441UL   /* 'L84A' */
-#define L84_API_VERSION  1
-#define L84_APP_MAX      0x4000UL       /* 16 KB max (code + data + bss)   */
+#define M84_MAGIC        0x4D383441UL   /* 'M84A' */
+#define M84_API_VERSION  1
+#define M84_APP_MAX      0x4000UL       /* 16 KB max (code + data + bss)   */
 
-#define L84_SCREEN_W     512
-#define L84_SCREEN_H     342
+#define M84_SCREEN_W     512
+#define M84_SCREEN_H     342
 /* content area of the Terminal window (pixels) */
-#define L84_WIN_X0       32
-#define L84_WIN_Y0       54
-#define L84_WIN_X1       416
-#define L84_WIN_Y1       288
+#define M84_WIN_X0       32
+#define M84_WIN_Y0       54
+#define M84_WIN_X1       416
+#define M84_WIN_Y1       288
 
 /* fill patterns */
-#define L84_WHITE        0
-#define L84_BLACK        1
-#define L84_GRAY         2
-#define L84_LTGRAY       3
+#define M84_WHITE        0
+#define M84_BLACK        1
+#define M84_GRAY         2
+#define M84_LTGRAY       3
 
 /* key codes returned by getkey/pollkey */
-#define L84_KEY_RETURN   13
-#define L84_KEY_BACKSPACE 8
+#define M84_KEY_RETURN   13
+#define M84_KEY_BACKSPACE 8
 
-struct l84_api {
-    unsigned long  magic;                 /* L84_MAGIC                       */
-    unsigned short version;               /* L84_API_VERSION                 */
+struct m84_api {
+    unsigned long  magic;                 /* M84_MAGIC                       */
+    unsigned short version;               /* M84_API_VERSION                 */
     unsigned short reserved;
     /* terminal */
     void (*putc)(char c);
@@ -59,6 +59,6 @@ struct l84_api {
     void (*redraw)(void);                 /* repaint desktop + empty Terminal*/
     int  (*random)(int n);                /* 0 .. n-1                        */
 };
-typedef struct l84_api l84_api;
+typedef struct m84_api m84_api;
 
 #endif

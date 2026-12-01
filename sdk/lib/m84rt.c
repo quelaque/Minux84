@@ -1,4 +1,4 @@
-/* l84rt.c - tiny runtime for freestanding 68000 code (kernel and apps):
+/* m84rt.c - tiny runtime for freestanding 68000 code (kernel and apps):
  * memcpy/memset and the 32-bit multiply/divide helpers GCC calls on 68000. */
 void *memcpy(void *d, const void *s, unsigned long n){unsigned char*a=d;const unsigned char*b=s;while(n--)*a++=*b++;return d;}
 void *memset(void *d, int c, unsigned long n){unsigned char*a=d;while(n--)*a++=c;return d;}

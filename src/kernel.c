@@ -1,4 +1,4 @@
-/* Linux84 0.1.6-alpha - a tiny Unix-like desktop OS for the 1984 Macintosh
+/* Minux84 0.2.0-alpha - a tiny Unix-like desktop OS for the 1984 Macintosh
  * (MC68000, 128K RAM, 400K floppy). Bare metal: the boot loader uses the ROM
  * floppy driver to load everything, then the kernel takes the machine over
  * and drives the VIA, SCC and screen itself. -DHOST: terminal test harness. */
@@ -10,11 +10,11 @@
 #endif
 typedef unsigned char u8; typedef unsigned short u16; typedef unsigned int u32;
 #include "font.h"
-#include "linux84.h"
+#include "minux84.h"
 
 #ifdef HOST
 static u8 hostscr[64*342]; static short hmv=100,hmh=100; static u32 hticks;
-static void host_shot(void){ const char*p=getenv("L84SHOT"); if(!p)return; FILE*f=fopen(p,"wb"); if(!f)return;
+static void host_shot(void){ const char*p=getenv("M84SHOT"); if(!p)return; FILE*f=fopen(p,"wb"); if(!f)return;
   fprintf(f,"P4\n512 342\n"); fwrite(hostscr,1,sizeof hostscr,f); fclose(f); }
 #define SCRBASE hostscr
 #define MOUSEV hmv
@@ -37,8 +37,8 @@ static short mouse_x, mouse_y; static u32 hw_ticks, hw_secs, clock0;
 #define TIMEG   (clock0+hw_secs)
 #define MEMTOP  (*(volatile u32*)0x108)
 extern char __bss_end[], _start[];
-extern u32 l84_appbase, l84_appstore;
-#define APPSTORE ((const u8*)l84_appstore)
+extern u32 m84_appbase, m84_appstore;
+#define APPSTORE ((const u8*)m84_appstore)
 #endif
 #define W 512
 #define H 342
@@ -46,7 +46,7 @@ extern u32 l84_appbase, l84_appstore;
 #ifdef HOST
 #define APPBASE 0
 #else
-#define APPBASE l84_appbase
+#define APPBASE m84_appbase
 #endif
 
 static int slen(const char*s){int n=0;while(s[n])n++;return n;}
@@ -310,12 +310,12 @@ static void fs_init(void){
   appsdir=fs_new(0,"apps",1); fs_new(0,"tmp",1); int dev=fs_new(0,"dev",1);
   fs_write(fs_new(bin,"sh",0),"builtin\n"); fs_write(fs_new(bin,"basic",0),"builtin\n");
   fs_new(dev,"null",0); fs_new(dev,"fd0",0);
-  fs_write(fs_new(etc,"hostname",0),"linux84\n");
-  fs_write(fs_new(etc,"os-release",0),"NAME=\"Linux84\"\nVERSION=\"0.1.6-alpha\"\nID=linux84\nARCH=m68000\n");
-  fs_write(fs_new(etc,"motd",0),"Welcome to Linux84! Type 'help'.\n");
+  fs_write(fs_new(etc,"hostname",0),"minux84\n");
+  fs_write(fs_new(etc,"os-release",0),"NAME=\"Minux84\"\nVERSION=\"0.2.0-alpha\"\nID=minux84\nARCH=m68000\n");
+  fs_write(fs_new(etc,"motd",0),"Welcome to Minux84! Type 'help'.\n");
   int u=fs_new(home,"user",1); cwd=u;
-  fs_write(fs_new(u,"readme.txt",0),"Linux84 0.1.6-alpha\nA tiny Unix-like desktop OS for the\n1984 Macintosh. Try: ls, neofetch,\nbasic hello.bas, ls /apps, hello\n");
-  fs_write(fs_new(u,"hello.bas",0),"10 PRINT \"HELLO FROM LINUX84 BASIC!\"\n20 FOR I=1 TO 5\n30 PRINT I;\" SQUARED IS \";I*I\n40 NEXT I\n50 END\n");
+  fs_write(fs_new(u,"readme.txt",0),"Minux84 0.2.0-alpha\nA tiny Unix-like desktop OS for the\n1984 Macintosh. Try: ls, neofetch,\nbasic hello.bas, ls /apps, hello\n");
+  fs_write(fs_new(u,"hello.bas",0),"10 PRINT \"HELLO FROM MINUX84 BASIC!\"\n20 FOR I=1 TO 5\n30 PRINT I;\" SQUARED IS \";I*I\n40 NEXT I\n50 END\n");
   fs_write(fs_new(u,"guess.bas",0),"10 N=RND(100)+1\n20 T=0\n30 PRINT \"GUESS MY NUMBER (1-100)\"\n40 INPUT G\n50 T=T+1\n60 IF G<N THEN PRINT \"HIGHER\"\n70 IF G>N THEN PRINT \"LOWER\"\n80 IF G<>N THEN GOTO 40\n90 PRINT \"CORRECT IN \";T;\" TRIES\"\n");
 }
 
@@ -327,11 +327,11 @@ static u32 be32(const u8*p){return ((u32)p[0]<<24)|((u32)p[1]<<16)|((u32)p[2]<<8
    passed its address; offsets in the directory are relative to it. */
 static void apps_init(void){
   const u8*d=APPSTORE; if(!d) return;
-  if(d[0]!='L'||d[1]!='8'||d[2]!='4'||d[3]!='A'||d[4]!='P'||d[5]!='P'||d[6]!='S') return;
+  if(d[0]!='M'||d[1]!='8'||d[2]!='4'||d[3]!='A'||d[4]!='P'||d[5]!='P'||d[6]!='S') return;
   napps=(d[8]<<8)|d[9]; if(napps>20)napps=20; int i;
   for(i=0;i<napps;i++){ const u8*e=d+16+i*24; memcpy(apps[i].name,e,16); apps[i].name[15]=0;
     apps[i].off=be32(e+16); apps[i].size=be32(e+20);
-    int f=fs_new(appsdir,apps[i].name,0); if(f>=0){ fs_write(f,"Linux84 app (68000 binary on fd0)\n"); } }
+    int f=fs_new(appsdir,apps[i].name,0); if(f>=0){ fs_write(f,"Minux84 app (68000 binary on fd0)\n"); } }
 }
 
 /* ---------------- forward decls ---------------- */
@@ -364,7 +364,7 @@ static int  a_fwrite(const char*p,const char*b,int n){int f=fs_create(p); if(f<0
 static unsigned char *a_screen(void){mhide();return scr;}
 static void a_redraw(void){mhide();draw_desktop();}
 static int  a_random(int n){return n>0?rnd()%n:0;}
-const struct l84_api l84_api_table = { L84_MAGIC, L84_API_VERSION, 0,
+const struct m84_api m84_api_table = { M84_MAGIC, M84_API_VERSION, 0,
   a_putc,a_puts,a_putn,a_getline,a_getkey,a_pollkey,a_clear,
   a_fill,a_invert,a_frame,a_text,a_ticks,a_mouse,a_button,a_fread,a_fwrite,
   sysbeep,a_screen,a_redraw,a_random };
@@ -373,7 +373,7 @@ static int ac; static char *av[10];
 static int run_app(const char*name){
   int i; for(i=0;i<napps;i++) if(!sicmp(apps[i].name,name)) break;
   if(i==napps) return 0;
-  if(apps[i].size>L84_APP_MAX||apps[i].size<12){ kputs(name); kputs(": bad app size\n"); return 1; }
+  if(apps[i].size>M84_APP_MAX||apps[i].size<12){ kputs(name); kputs(": bad app size\n"); return 1; }
 #ifdef HOST
   kputs("[host] would run app "); kputs(apps[i].name); kputc('\n');
 #else
@@ -382,10 +382,10 @@ static int run_app(const char*name){
   memcpy(base,APPSTORE+apps[i].off,apps[i].size);
   /* trailer: nrel, imglen, memsize; reloc offsets follow the image */
   const u8 *t=base+apps[i].size-12; u32 nrel=be32(t), img=be32(t+4), mem=be32(t+8), r;
-  if(mem>L84_APP_MAX||img+4*nrel+12>apps[i].size){ kputs(name); kputs(": not a Linux84 app\n"); return 1; }
+  if(mem>M84_APP_MAX||img+4*nrel+12>apps[i].size){ kputs(name); kputs(": not a Minux84 app\n"); return 1; }
   for(r=0;r<nrel;r++){ u32 off=be32(base+img+4*r); *(u32*)(base+off)+=(u32)base; }
-  typedef int (*entry_t)(const struct l84_api*,int,char**);
-  ((entry_t)base)(&l84_api_table,ac,av);
+  typedef int (*entry_t)(const struct m84_api*,int,char**);
+  ((entry_t)base)(&m84_api_table,ac,av);
 #endif
   return 1;
 }
@@ -493,7 +493,7 @@ static void bsave(const char*path){ int f=fs_create(path); if(f<0){kputs("?CANNO
 static void bname(const char*o,char*out){ while(*o==' ')o++; if(*o=='"')o++; int n=0; while(*o&&*o!='"'&&n<47)out[n++]=*o++; out[n]=0; }
 static void basic(void){
   if(ac>1){ if(bload(av[1])) brun_prog(); return; }
-  kputs("Linux84 BASIC 0.1   Cmd-. = break\nNEW LIST RUN SAVE LOAD FILES BYE\n");
+  kputs("Minux84 BASIC 0.1   Cmd-. = break\nNEW LIST RUN SAVE LOAD FILES BYE\n");
   char buf[64], orig[64];
   for(;;){ kputs("] "); readline(buf,64); scpy(orig,buf,64); bupper(buf);
     if(bline(buf)) continue;
@@ -512,7 +512,7 @@ static void basic(void){
 
 /* ---------------- shell ---------------- */
 static const char *bootmsg[]={
-  "Linux84 version 0.1.6-alpha (m68k-gcc) #1",
+  "Minux84 version 0.2.0-alpha (m68k-gcc) #1",
   "CPU: Motorola MC68000 @ 7.83 MHz, no MMU",
   "Machine: Apple Macintosh (128K/512K/Plus)",
   "Console: 512x342 1bpp framebuffer",
@@ -544,7 +544,7 @@ static void do_ls(int lng,const char*p){
 static void rm_rec(int n){int i;for(i=1;i<NN;i++)if(fs[i].used&&fs[i].parent==n)rm_rec(i);fs[n].used=0;}
 static void neofetch(void){
   static const char *logo[]={"    .--.   ","   |o_o |  ","   |:_/ |  ","  //   \\ \\ "," (|     | )","/'\\_   _/`\\","\\___)=(___/","           "};
-  static const char *k[]={"user@linux84","------------","OS: Linux84 0.1.6-alpha","Host: Macintosh 128K/512K","CPU: MC68000 7.83 MHz","Display: 512x342 1-bit","Shell: ksh84 + BASIC",0};
+  static const char *k[]={"user@minux84","------------","OS: Minux84 0.2.0-alpha","Host: Macintosh 128K/512K","CPU: MC68000 7.83 MHz","Display: 512x342 1-bit","Shell: ksh84 + BASIC",0};
   int i; for(i=0;i<8;i++){ kputs(logo[i]); kputc(' '); if(k[i])kputs(k[i]); else { kputs("Memory: "); kputn(MEMTOP/1024); kputs("K"); } kputc('\n'); }
 }
 static void reboot(void){
@@ -602,9 +602,9 @@ static void exec(char*line){
     else { if(fs[s].dir){err("cp",av[1],"Is a directory");return;} int n2=fs_new(d,nm,0); if(n2<0){err("cp",0,"No space left on device");return;}
       memcpy(fs[n2].data,fs[s].data,fs[s].size); fs[n2].size=fs[s].size; } }
   else if(!scmp(c,"clear")) { if(outfile<0) tclear(); }
-  else if(!scmp(c,"uname")){ kputs(ac>1&&!scmp(av[1],"-a")?"Linux84 linux84 0.1.6-alpha #1 m68000 Macintosh\n":"Linux84\n"); }
+  else if(!scmp(c,"uname")){ kputs(ac>1&&!scmp(av[1],"-a")?"Minux84 minux84 0.2.0-alpha #1 m68000 Macintosh\n":"Minux84\n"); }
   else if(!scmp(c,"whoami")) kputs("user\n");
-  else if(!scmp(c,"hostname")) kputs("linux84\n");
+  else if(!scmp(c,"hostname")) kputs("minux84\n");
   else if(!scmp(c,"date")) date_print();
   else if(!scmp(c,"uptime")){ u32 s=TICKS/60; kputs("up ");kputn(s/60);kputs(" min ");kputn(s%60);kputs(" sec, 1 user\n"); }
   else if(!scmp(c,"free")){ u32 tot=MEMTOP/1024;
@@ -630,7 +630,7 @@ static void exec(char*line){
   else if(!run_app(c)) { kputs(c); kputs(": command not found\n"); }
   outfile=-1;
 }
-static void prompt(void){ char b[64]; path_of(cwd,b); kputs("user@linux84:"); kputs(b); kputs("$ "); }
+static void prompt(void){ char b[64]; path_of(cwd,b); kputs("user@minux84:"); kputs(b); kputs("$ "); }
 
 /* ---------------- desktop ---------------- */
 static const u16 penguin[12]={0x07C0,0x0FE0,0x0BA0,0x0FE0,0x0EE0,0x1C70,0x3838,0x3838,0x3838,0x1C70,0x0FE0,0x1830};
@@ -640,7 +640,7 @@ static void corners(void){ static const u8 cw[5]={5,3,2,1,1}; int i;
 static const char *mt[NM]={"","File","Edit","View","Special"};
 static const u8 mbx[NM]={1,4,9,14,19}, mtw[NM]={2,4,4,4,7};
 static const char *mi[NM][6]={
-  {"About Linux84...","-","Command List",0},
+  {"About Minux84...","-","Command List",0},
   {"New Terminal","BASIC","-","(Print...",0},
   {"(Undo","-","(Cut","(Copy","(Paste",0},
   {"neofetch","ls -l","uname -a","date",0},
@@ -652,7 +652,7 @@ static void draw_menubar(void){
 }
 static void draw_clock(void){ u32 s=TIMEG%86400; char b[6]; b[0]='0'+s/36000; b[1]='0'+(s/3600)%10; b[2]=':'; b[3]='0'+(s/600)%6; b[4]='0'+(s/60)%10; b[5]=0; dstr(58,6,b,0); }
 static void label(int x,int y,const char*s){ int bx=(x+16)/8-slen(s)/2; rect(bx*8-2,y,(bx+slen(s))*8+2,y+10,P_WHITE); dstr(bx,y+1,s,0); }
-static void icon_disk(int x,int y){ rect(x+2,y,x+30,y+30,P_WHITE); frame(x+2,y,x+30,y+30); rect(x+9,y+1,x+23,y+11,P_BLACK); rect(x+18,y+3,x+21,y+9,P_WHITE); frame(x+7,y+16,x+25,y+30); rect(x+10,y+20,x+22,y+21,P_BLACK); rect(x+10,y+24,x+22,y+25,P_BLACK); label(x,y+32,"Linux84"); }
+static void icon_disk(int x,int y){ rect(x+2,y,x+30,y+30,P_WHITE); frame(x+2,y,x+30,y+30); rect(x+9,y+1,x+23,y+11,P_BLACK); rect(x+18,y+3,x+21,y+9,P_WHITE); frame(x+7,y+16,x+25,y+30); rect(x+10,y+20,x+22,y+21,P_BLACK); rect(x+10,y+24,x+22,y+25,P_BLACK); label(x,y+32,"Minux84"); }
 static void icon_trash(int x,int y){ int i; rect(x+13,y,x+19,y+4,P_WHITE); frame(x+13,y,x+19,y+4); rect(x+4,y+3,x+28,y+8,P_WHITE); frame(x+4,y+3,x+28,y+8);
   rect(x+6,y+8,x+26,y+30,P_WHITE); frame(x+6,y+7,x+26,y+30); for(i=x+10;i<x+24;i+=4) rect(i,y+11,i+1,y+27,P_BLACK); label(x,y+32,"Trash"); }
 #define WX0 24
@@ -694,7 +694,7 @@ static void about(void){
   int bx=16,y=96,bw=32,h=104; save_rect(bx-1,y-1,bw+2,h+3);
   rect(bx*8,y,(bx+bw)*8,y+h,P_WHITE); frame(bx*8,y,(bx+bw)*8,y+h); frame(bx*8+3,y+3,(bx+bw)*8-3,y+h-3); frame(bx*8+4,y+4,(bx+bw)*8-4,y+h-4);
   int r; for(r=0;r<12;r++){ scr[((y+12+r)<<6)+bx+2]=penguin[r]>>8; scr[((y+12+r)<<6)+bx+3]=penguin[r]&0xFF; }
-  dstr(bx+6,y+14,"Linux84  0.1.6-alpha",0);
+  dstr(bx+6,y+14,"Minux84  0.2.0-alpha",0);
   dstr(bx+2,y+32,"A tiny Unix-like desktop OS",0);
   dstr(bx+2,y+42,"for the 1984 Macintosh.",0);
   dstr(bx+2,y+52,"68000 / 128K RAM / 400K disk",0);
@@ -704,7 +704,7 @@ static void about(void){
 static void shutdown(void){
   mhide(); rect(0,0,W,H,P_GRAY); corners();
   rect(112,136,400,200,P_WHITE); frame(112,136,400,200); frame(115,139,397,197);
-  dctr(152,"Linux84 has shut down."); dctr(172,"You may now switch off your computer.");
+  dctr(152,"Minux84 has shut down."); dctr(172,"You may now switch off your computer.");
 #ifdef HOST
   exit(0);
 #endif
@@ -712,7 +712,7 @@ static void shutdown(void){
 }
 static const char *inject;
 static void menu_action(const char*s){
-  if(!scmp(s,"About Linux84...")) about();
+  if(!scmp(s,"About Minux84...")) about();
   else if(!scmp(s,"Command List")) inject="help";
   else if(!scmp(s,"New Terminal")||!scmp(s,"Clear Screen")) inject="clear";
   else if(!scmp(s,"BASIC")) inject="basic";
@@ -783,7 +783,7 @@ static void splash(void){
   rect(0,0,W,H,P_GRAY); corners(); happy(240,150); delay(60);
   rect(0,0,W,H,P_GRAY); corners();
   rect(160,140,352,188,P_WHITE); frame(160,140,352,188); frame(163,143,349,185);
-  dctr(154,"Welcome to Linux84"); dctr(168,"0.1.6-alpha"); delay(90);
+  dctr(154,"Welcome to Minux84"); dctr(168,"0.2.0-alpha"); delay(90);
 }
 static char line[64];
 int main(void){
@@ -792,15 +792,15 @@ int main(void){
   setstep(0x4001); takeover();      /* from here on: no ROM, interrupts off */
 #endif
 #ifdef HOST
-  { static u8 store[0x8000]; const char*p=getenv("L84DISK"); FILE*f=fopen(p?p:"build/linux84.dsk","rb");
+  { static u8 store[0x8000]; const char*p=getenv("M84DISK"); FILE*f=fopen(p?p:"build/minux84.dsk","rb");
     if(f){ fseek(f,0x12000,0); if(fread(store,1,sizeof store,f)){} fclose(f); appstore=store; } }
-  atexit(host_shot); if(getenv("L84MOUSE")){ hmh=atoi(getenv("L84MOUSE")); hmv=hmh/2; }
+  atexit(host_shot); if(getenv("M84MOUSE")){ hmh=atoi(getenv("M84MOUSE")); hmv=hmh/2; }
 #endif
 #ifndef HOST
   { Event e; while(get_event(&e)); }
 #endif
   setstep(0x4002); splash(); setstep(0x4003); fs_init(); setstep(0x4004); apps_init();
   setstep(0x4005); draw_desktop(); setstep(0x4006);
-  kputs("Linux84 0.1.6-alpha  tty1\nWelcome! Type 'help' for a list of commands.\n\n");
+  kputs("Minux84 0.2.0-alpha  tty1\nWelcome! Type 'help' for a list of commands.\n\n");
   for(;;){ prompt(); readline(line,64); exec(line); }
 }
