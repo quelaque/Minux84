@@ -5,11 +5,11 @@ A small Unix-like desktop operating system for the original 1984 Macintosh
 
 ![Linux84 desktop](docs/img/desk.png)
 
-**Version 0.1.2-alpha**. Download from the [`dist/`](dist) folder:
+**Version 0.1.3-alpha**. Download from the [`dist/`](dist) folder:
 
-* [`linux84-0.1.2-alpha.dsk`](dist/linux84-0.1.2-alpha.dsk): raw 400K floppy image (emulators)
-* [`linux84-0.1.2-alpha.image`](dist/linux84-0.1.2-alpha.image): DiskCopy 4.2 image (writing real floppies)
-* [`linux84-sdk-0.1.2-alpha.zip`](dist/linux84-sdk-0.1.2-alpha.zip): SDK for writing your own apps
+* [`linux84-0.1.3-alpha.dsk`](dist/linux84-0.1.3-alpha.dsk): raw 400K floppy image (emulators)
+* [`linux84-0.1.3-alpha.image`](dist/linux84-0.1.3-alpha.image): DiskCopy 4.2 image (writing real floppies)
+* [`linux84-sdk-0.1.3-alpha.zip`](dist/linux84-sdk-0.1.3-alpha.zip): SDK for writing your own apps
 * [`SHA256SUMS`](dist/SHA256SUMS)
 
 ## About the name
@@ -52,9 +52,9 @@ shell and BASIC in your terminal.
 
 ## Run
 
-* **Emulator:** open `linux84-0.1.2-alpha.dsk` in a 68000 Macintosh emulator
+* **Emulator:** open `linux84-0.1.3-alpha.dsk` in a 68000 Macintosh emulator
   such as Mini vMac. You need your own Macintosh ROM file.
-* **Real Macintosh:** write `linux84-0.1.2-alpha.image` to a 400K floppy with
+* **Real Macintosh:** write `linux84-0.1.3-alpha.image` to a 400K floppy with
   a flux tool (Greaseweazle, FluxEngine) and start the Mac with it inserted.
 
 ## How it boots
@@ -103,11 +103,25 @@ History:
   -fdisable-tree-bswap` and pads relocation tables to 4 bytes. The emulator test
   checks alignment. Memory is now placed below `BufPtr`, the Mac's top of free
   memory, instead of directly below the screen.
+* **0.1.3**: 0.1.2 crashed (`0000BF00`, address error at ROM `403808` in a
+  level-1 interrupt). Boot code marked `0x44` replaces the ROM's own boot code,
+  and that ROM code is what sets up the event queue. The first key press or
+  mouse event then crashed the ROM's interrupt handler. The kernel now calls
+  `_InitEvents` itself. The 8K below `BufPtr` (the ROM's stack at boot) is left
+  alone. The crash screen shows all registers.
 
-If it still crashes, Linux84 shows its own crash screen in place of a Sad Mac.
-Line 1 is `stage kernel-base`; line 2 is the vector number and the CPU's
-exception frame. Stages: `2` loader, `3` relocating, `4` kernel running, `E` not
-enough memory, `D000xxxx` disk read error xxxx. The `crashtest` command shows
-this screen on purpose.
+If it still crashes, Linux84 shows its own crash screen in place of a Sad Mac:
+
+| Line | Contents |
+| --- | --- |
+| 1 | stage, kernel base, original BufPtr, SysZone, ApplZone, SonyVars |
+| 2 | D0–D6 |
+| 3 | D7, A0–A5 |
+| 4 | A6, vector number, then the CPU exception frame |
+
+Stages: `2` loader, `3` relocating, `4xxx` kernel step, `5Axxx` inside ROM trap
+`Axxx`, `E` not enough memory, `D000xxxx` disk read error. For an address error
+(vector 3), the frame is: status word, access address, instruction, SR, PC.
+The `crashtest` command shows this screen on purpose.
 
 See [docs/manual.html](docs/manual.html) for the user's guide.

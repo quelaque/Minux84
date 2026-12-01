@@ -5,11 +5,14 @@
  * Following the Mac convention, everything goes just below BufPtr (the top
  * of memory the ROM has not reserved), above the ROM's system heap:
  *
- *   [stack 8K+][loader 1K][kernel image + relocs + bss][16K app area] BufPtr
+ *   [stack 8K+][loader 1K][kernel image + relocs + bss][16K app area][8K] BufPtr
+ *
+ * The 8K below BufPtr is left alone: the ROM's own stack is there at boot.
  *
  * BufPtr is then lowered to the loader, so nothing else claims that memory.
  * The loader installs handlers for the CPU error vectors: instead of a Sad Mac
- * a crash shows "stage kernel-base" and the exception stack frame in hex.
+ * a crash shows the stage, the kernel base, all registers, some ROM pointers
+ * and the exception frame in hex. The kernel updates the stage (base-16).
  * The kernel blob is read with the ROM .Sony driver, relocated, and called.
  * mkdisk.py patches KOFF/KLEN/KREL/KMEM.                                     */
         .text
@@ -48,7 +51,7 @@ entry:
         movea.l 0x10C,%a2               /* BufPtr: top of free memory         */
         move.l  %a2,%d7
         andi.w  #0xFF00,%d7
-        subi.l  #0x4000,%d7             /* d7 = app area (16K)                */
+        subi.l  #0x6000,%d7             /* d7 = app area (16K), 8K kept free  */
         movea.l %d7,%a2
         suba.l  kmem(%pc),%a2           /* minus kernel memory                */
         move.l  %a2,%d0
@@ -73,12 +76,13 @@ entry:
 stage2:
         lea     kbase(%pc),%a0
         move.l  %a2,(%a0)
+        move.l  0x10C,4(%a0)            /* remember the original BufPtr       */
         move.l  %a3,0x10C               /* BufPtr = loader: reserve our area  */
         lea     vec(%pc),%a0            /* crash handlers for vectors 2-8, 11 */
         lea     8,%a1
         moveq   #6,%d0
 5:      move.l  %a0,(%a1)+
-        addq.l  #4,%a0
+        addq.l  #6,%a0                  /* each entry: move.w #n,-(sp); bra   */
         dbra    %d0,5b
         move.l  %a0,44
         moveq   #2,%d0                  /* stage 2: loader running            */
@@ -153,30 +157,55 @@ vec:    move.w  #2,-(%sp)
         bra.s   panic
 panicx: clr.w   -(%sp)
 panic:  ori.w   #0x0700,%sr
+        movem.l %d0-%d7/%a0-%a6,-(%sp)  /* 15 registers, then vector + frame  */
         movea.l %sp,%a5
         movea.l 0x824,%a1
         move.w  #(64*342/4)-1,%d0
 1:      clr.l   (%a1)+
         dbra    %d0,1b
-        movea.l 0x824,%a1
-        lea     (16*64+2)(%a1),%a1
+        moveq   #16,%d6                 /* line y                             */
+        bsr.s   nl
         move.l  stage(%pc),%d0
-        moveq   #8,%d1
-        bsr.s   phex
-        addq.l  #1,%a1
+        bsr.s   p8
         move.l  kbase(%pc),%d0
-        moveq   #8,%d1
-        bsr.s   phex
-        movea.l 0x824,%a1
-        lea     (32*64+2)(%a1),%a1
-        moveq   #11,%d5                 /* 12 words: vector, then the frame   */
-2:      move.w  (%a5)+,%d0
+        bsr.s   p8
+        move.l  obufp(%pc),%d0          /* original BufPtr                    */
+        bsr.s   p8
+        move.l  0x2A6,%d0               /* SysZone                            */
+        bsr.s   p8
+        move.l  0x2AA,%d0               /* ApplZone                           */
+        bsr.s   p8
+        move.l  0x134,%d0               /* SonyVars                           */
+        bsr.s   p8
+        moveq   #1,%d5                  /* 2 lines: d0-d6, then d7 a0-a5      */
+2:      bsr.s   nl
+        moveq   #6,%d4
+3:      move.l  (%a5)+,%d0
+        bsr.s   p8
+        dbra    %d4,3b
+        dbra    %d5,2b
+        bsr.s   nl                      /* a6, vector, then 8 frame words     */
+        move.l  (%a5)+,%d0
+        bsr.s   p8
+        moveq   #8,%d5
+4:      move.w  (%a5)+,%d0
         swap    %d0
         moveq   #4,%d1
         bsr.s   phex
         addq.l  #1,%a1
-        dbra    %d5,2b
-3:      bra.s   3b
+        dbra    %d5,4b
+5:      bra.s   5b
+nl:     addi.w  #12,%d6                 /* next text line at y = d6           */
+        movea.l 0x824,%a1
+        move.w  %d6,%d0
+        lsl.w   #6,%d0
+        adda.w  %d0,%a1
+        addq.l  #2,%a1
+        rts
+p8:     moveq   #8,%d1
+        bsr.s   phex
+        addq.l  #1,%a1
+        rts
 phex:   subq.w  #1,%d1                  /* d0: value (high digits first)      */
 4:      rol.l   #4,%d0
         move.w  %d0,%d2
@@ -198,8 +227,11 @@ koff:   .ascii  "KOFF"                  /* disk offset of the kernel blob     */
 klen:   .ascii  "KLEN"                  /* image bytes                        */
 krel:   .ascii  "KREL"                  /* number of relocations              */
 kmem:   .ascii  "KMEM"                  /* memory needed (image+bss, rounded) */
-stage:  .long   1
-kbase:  .long   0
 pb:     .space  50                      /* IOParam block                      */
 hexg:
 #include "hexfont.inc"
+        .org    1008                    /* fixed: the kernel finds these at   */
+stage:  .long   1                       /* base-16 (stage), base-12 (kbase)   */
+kbase:  .long   0
+obufp:  .long   0
+        .long   0

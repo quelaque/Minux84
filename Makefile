@@ -1,4 +1,4 @@
-VERSION = 0.1.2-alpha
+VERSION = 0.1.3-alpha
 CROSS  ?= m68k-linux-gnu-
 CC      = $(CROSS)gcc
 OBJCOPY = $(CROSS)objcopy

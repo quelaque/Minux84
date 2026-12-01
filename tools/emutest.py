@@ -48,10 +48,14 @@ w32(0x2A6, 0x1400); w32(0x1400, SYSHEAP_END)       # SysZone, its bkLim
 RESERVED = 0x800
 BUFPTR = SCREEN - RESERVED
 mu.mem_write(BUFPTR, b"\x5A" * RESERVED); w32(0x10C, BUFPTR)
+# the ROM's own stack sits just below BufPtr when it calls the boot code;
+# its deeper frames (and anything it left there) must survive
+ROMSTACK = BUFPTR - 0x100
+mu.mem_write(BUFPTR - 0x2000, b"\x3C" * (0x2000 - 0x100))
 bootbuf = 0x200000 if RAM >= 0x400000 else 0x4000
 mu.mem_write(bootbuf, disk[:1024])
 assert disk[:2] == b"LK" and disk[6] == 0x44, "boot blocks not executable"
-stats = {"reads": 0, "events": 0, "idle": 0, "beeps": 0}
+stats = {"reads": 0, "events": 0, "idle": 0, "beeps": 0, "initevents": 0}
 state = {"stop": None}
 
 def trap(uc, intno, _):
@@ -80,8 +84,15 @@ def trap(uc, intno, _):
             if SYSHEAP_END > buf: state["stop"] = "_Read into system heap at 0x%x" % buf
             uc.mem_write(buf, disk[off:off + cnt]); w32(a0 + 40, cnt); w16(a0 + 16, 0)
             uc.reg_write(UC_M68K_REG_D0, 0); stats["reads"] += 1
+    elif op == 0xA06D:                                # _InitEvents
+        stats["initevents"] += 1
     elif op == 0xA031:                                # _GetOSEvent
         stats["events"] += 1
+        if keys and not stats["initevents"]:
+            # boot code with bbVersion 0x44xx replaces the ROM's, which is what
+            # normally sets up the event queue: a key press would crash the ROM
+            state["stop"] = "event queue not initialized (no _InitEvents) - real ROM crashes in the keyboard interrupt"
+            uc.emu_stop(); return
         w32(0x16A, r32(0x16A) + 1)
         if keys and stats["events"] % 3 == 0:
             k = keys.pop(0)
@@ -122,7 +133,7 @@ def align(uc, access, addr, size, value, _):
         uc.emu_stop()
 if not a.fast:
     mu.hook_add(UC_HOOK_MEM_READ | UC_HOOK_MEM_WRITE, align)
-mu.reg_write(UC_M68K_REG_A7, SCREEN - 0x100)
+mu.reg_write(UC_M68K_REG_A7, ROMSTACK)
 mu.reg_write(UC_M68K_REG_SR, 0x2000)
 pc = bootbuf + 2
 for i in range(a.slices):
@@ -140,5 +151,6 @@ w32(0x1400, 0xA5A5A5A5)                              # our own bkLim marker
 heap = bytes(mu.mem_read(0x1000, SYSHEAP_END - 0x1000))
 if bootbuf < SYSHEAP_END: heap = heap[:bootbuf - 0x1000] + heap[bootbuf - 0x1000 + 1024:]
 print("system heap untouched:", heap.count(0xA5) == len(heap))
+print("ROM stack area below BufPtr untouched:", bytes(mu.mem_read(BUFPTR - 0x2000, 0x1F00)).count(0x3C) == 0x1F00)
 print("ROM area above BufPtr untouched:", bytes(mu.mem_read(BUFPTR, RESERVED)).count(0x5A) == RESERVED)
 print("RAM %dK  screen 0x%x  stop: %s  pc 0x%x  %s" % (a.mem, SCREEN, state["stop"], pc, stats))
