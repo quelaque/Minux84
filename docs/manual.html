@@ -1,0 +1,216 @@
+<title>Linux84 User's Guide</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,600;0,700;1,400&family=Pixelify+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a 1984 owner's guide, printed in black on white
+   IDEA the manual that came in the box, read inside a period desktop window
+   PICTURE the real Linux84 screen, pixel for pixel, in a window frame
+   COLOUR one-bit: white paper, black ink, 50% dither gray desktop
+   TYPE Pixelify Sans for window chrome, EB Garamond for the printed text
+   LAYOUT menu bar, then one window holding the guide; screen shot full width under the title */
+:root{color-scheme:light;--paper:#fff;--ink:#000}
+*{box-sizing:border-box;min-width:0}
+html,body{background:var(--paper)}
+body{margin:0;color:var(--ink);font:17px/1.55 "EB Garamond",Georgia,serif;overflow-x:clip;
+  background-color:#fff;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='2' height='2'%3E%3Crect width='1' height='1'/%3E%3Crect x='1' y='1' width='1' height='1'/%3E%3C/svg%3E");image-rendering:pixelated}
+.ui{font-family:"Pixelify Sans",monospace}
+.menubar{position:sticky;top:0;z-index:5;background:#fff;border-bottom:2px solid #000;display:flex;gap:22px;align-items:center;padding:4px max(5vw,16px,env(safe-area-inset-left,0px));font:600 16px "Pixelify Sans",monospace;white-space:nowrap;overflow-x:auto}
+.menubar a{color:#000;text-decoration:none;padding:2px 8px}
+.menubar a:hover,.menubar a:focus{background:#000;color:#fff;outline:none}
+.menubar .clock{margin-left:auto}
+.menubar svg{display:block}
+.desk{padding:28px max(5vw,16px,env(safe-area-inset-right,0px)) 48px max(5vw,16px,env(safe-area-inset-left,0px))}
+.win{max-width:1000px;margin:0 auto;background:#fff;border:2px solid #000;box-shadow:4px 4px 0 #000}
+.title{position:relative;height:30px;border-bottom:2px solid #000;display:flex;align-items:center;justify-content:center;
+  background:repeating-linear-gradient(#fff 0 4px,#000 4px 6px);background-clip:content-box;padding:5px 3px}
+.title span{background:#fff;padding:0 12px;font:600 17px "Pixelify Sans",monospace;white-space:nowrap}
+.close{position:absolute;left:12px;top:7px;width:16px;height:16px;border:2px solid #000;background:#fff;box-shadow:0 0 0 3px #fff}
+.body{padding:clamp(20px,4vw,48px)}
+h1{font:700 clamp(36px,6vw,52px)/1.05 "EB Garamond",serif;letter-spacing:-.02em;margin:0 0 8px}
+.lede{font-size:20px;margin:0 0 26px;max-width:40em}
+h2{font:700 30px/1.1 "EB Garamond",serif;margin:52px 0 12px;padding-top:12px;border-top:3px double #000;scroll-margin-top:50px}
+h3{font:600 21px/1.2 "EB Garamond",serif;margin:26px 0 6px}
+p,li{max-width:44em}
+.shot{border:2px solid #000;margin:0}
+.shot img{display:block;width:100%;image-rendering:pixelated}
+figcaption{border-top:2px solid #000;padding:6px 12px;font-size:15px;font-style:italic}
+.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:24px}
+.dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:18px;margin:16px 0}
+.btn{display:block;border:2px solid #000;border-radius:10px;box-shadow:0 0 0 3px #fff,0 0 0 5px #000;margin:5px;padding:12px 14px;color:#000;text-decoration:none;background:#fff}
+.btn:hover,.btn:focus{background:#000;color:#fff;outline:none}
+.btn b{display:block;font:600 17px "Pixelify Sans",monospace}
+.btn small{font-size:15px}
+.scroll{overflow-x:auto;border:2px solid #000;margin:12px 0}
+table{border-collapse:collapse;width:100%;font-size:16px}
+th,td{text-align:left;vertical-align:top;padding:7px 10px;border-bottom:1px solid #000}
+th{font:600 15px "Pixelify Sans",monospace;background:#000;color:#fff}
+tr:last-child td{border-bottom:0}
+code,pre,kbd{font-family:"Pixelify Sans",monospace;font-size:15px}
+td code{white-space:nowrap}
+pre{border:2px solid #000;padding:12px 14px;overflow-x:auto;line-height:1.35;margin:12px 0;background:#fff}
+kbd{border:1px solid #000;border-bottom-width:3px;border-radius:4px;padding:0 5px}
+.note{border:2px solid #000;padding:12px 16px 12px 64px;position:relative;margin:18px 0;max-width:46em}
+.note::before{content:"!";position:absolute;left:14px;top:12px;width:34px;height:34px;border:3px solid #000;border-radius:50%;font:700 22px/28px "EB Garamond",serif;text-align:center}
+ol.steps{padding-left:1.3em}
+ol.steps li{margin:6px 0}
+.spec{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:0;border:2px solid #000;margin:12px 0}
+.spec div{padding:10px 14px;border:1px solid #000}
+.spec b{display:block;font:600 15px "Pixelify Sans",monospace}
+footer{margin-top:52px;padding-top:12px;border-top:3px double #000;font-size:15px}
+@media(max-width:600px){table{font-size:14px}th,td{padding:6px 5px}.stack thead{display:none}.stack tr{display:grid;padding:8px 0;border-bottom:1px solid #000}.stack td{border:0;padding:2px 8px}.stack td::before{content:attr(data-l);display:block;font:600 12px "Pixelify Sans",monospace}.menubar{gap:8px}}
+</style>
+
+<nav class="menubar ui" aria-label="Sections">
+  <svg width="18" height="16" viewBox="0 0 16 12" aria-hidden="true"><path d="M5 0h5v1h1v1h1v2H11v1h1v1h1v4h-1v1h-1v1H9v-1H6v1H4v-1H3v-1H2V6h1V5h1V4H3V2h1V1h1z"/><path fill="#fff" d="M5 2h1v1H5zm3 0h1v1H8zM5 6h4v1h1v3H9v1H5v-1H4V7h1z"/></svg>
+  <a href="#install">File</a><a href="#desktop">Edit</a><a href="#commands">View</a><a href="#basic">Special</a><a href="#sdk">SDK</a>
+  <span class="clock">v0.1.0&#8209;alpha</span>
+</nav>
+
+<div class="desk">
+<article class="win">
+  <div class="title"><div class="close" aria-hidden="true"></div><span>Linux84 User's Guide</span></div>
+  <div class="body">
+
+<h1>Linux84 User's Guide</h1>
+<p class="lede">Linux84 gives the 1984 Macintosh a Unix-style desktop: a Terminal with familiar commands, a built-in BASIC, and apps you write yourself. It all starts from one 400K disk.</p>
+
+<figure class="shot"><img src="img/desk.png" alt="The Linux84 desktop: a menu bar, a Terminal window showing neofetch and ls, a disk icon and a Trash can" width="512" height="342">
+<figcaption>The Linux84 desktop. Version 0.1.0-alpha.</figcaption></figure>
+
+<div class="note"><b>About this release.</b> This is an alpha version. The shell and BASIC have been tested. Starting up from a floppy, the keyboard and mouse, and app loading have not yet been tried on a real Macintosh or an emulator. Linux84 is its own small system. It does not contain the Linux kernel, which needs far more memory than this computer has.</div>
+
+<h2 id="get">What you need</h2>
+<div class="spec">
+  <div><b>Computer</b>Macintosh 128K, 512K or Plus</div>
+  <div><b>Processor</b>Motorola 68000</div>
+  <div><b>Memory</b>128K or more</div>
+  <div><b>Disk</b>One 400K single-sided disk</div>
+</div>
+<p>You can also use a 68000 Macintosh emulator such as Mini vMac. An emulator needs a Macintosh ROM file, which you must supply yourself.</p>
+
+<h3>Downloads</h3>
+<div class="dl">
+  <a class="btn" href="https://github.com/quelaque/Linux84/releases/download/v0.1.0-alpha/linux84-0.1.0-alpha.dsk"><b>Linux84 Disk (.dsk)</b><small>400K raw image, for emulators</small></a>
+  <a class="btn" href="https://github.com/quelaque/Linux84/releases/download/v0.1.0-alpha/linux84-0.1.0-alpha.image"><b>Linux84 Disk (.image)</b><small>DiskCopy 4.2, for writing a floppy</small></a>
+  <a class="btn" href="https://github.com/quelaque/Linux84/releases/download/v0.1.0-alpha/linux84-sdk-0.1.0-alpha.zip"><b>Linux84 SDK (.zip)</b><small>Headers, libraries, examples, tools</small></a>
+</div>
+<p>All files and their SHA-256 checksums are on the <a href="https://github.com/quelaque/Linux84/releases/tag/v0.1.0-alpha">release page</a>.</p>
+
+<h2 id="install">Making a startup disk</h2>
+<h3>With an emulator</h3>
+<ol class="steps">
+  <li>Download <code>linux84-0.1.0-alpha.dsk</code>.</li>
+  <li>Start the emulator with your ROM file.</li>
+  <li>Drag the disk image onto the emulator window. Linux84 starts up.</li>
+</ol>
+<h3>With a real Macintosh</h3>
+<ol class="steps">
+  <li>Download <code>linux84-0.1.0-alpha.image</code>.</li>
+  <li>Write it to a 400K disk using a flux tool such as Greaseweazle or FluxEngine.</li>
+  <li>Switch off the Macintosh, insert the disk, and switch it on.</li>
+</ol>
+
+<h2 id="start">Starting up</h2>
+<p>A smiling computer appears first. Then a box reads <i>Welcome to Linux84</i>, and the desktop opens with the Terminal ready for you to type. Startup takes a few seconds. To see the system's startup messages later, type <code>dmesg</code>.</p>
+
+<h2 id="desktop">The desktop</h2>
+<p>To open a menu, press the mouse button on its name in the menu bar. Keep the button down, move to a command, and release. Commands shown in gray are not available in this version.</p>
+<div class="scroll"><table class="stack">
+  <thead><tr><th>Menu</th><th>Commands</th></tr></thead>
+  <tbody>
+  <tr><td data-l="Menu">Penguin</td><td data-l="Commands">About Linux84&hellip; shows the version. Command List types <code>help</code> for you.</td></tr>
+  <tr><td data-l="Menu">File</td><td data-l="Commands">New Terminal clears the window. BASIC starts Linux84 BASIC.</td></tr>
+  <tr><td data-l="Menu">Edit</td><td data-l="Commands">Undo, Cut, Copy and Paste are reserved for a later version.</td></tr>
+  <tr><td data-l="Menu">View</td><td data-l="Commands">Runs <code>neofetch</code>, <code>ls -l</code>, <code>uname -a</code> or <code>date</code>.</td></tr>
+  <tr><td data-l="Menu">Special</td><td data-l="Commands">Clear Screen, Restart and Shut Down.</td></tr>
+  </tbody></table></div>
+<p>Click the <b>Linux84</b> disk icon to list the top folder (<code>ls /</code>). Click the <b>Trash</b> to list <code>/tmp</code>. The clock in the top right corner shows the Macintosh's time.</p>
+
+<h2 id="terminal">Using the Terminal</h2>
+<p>The prompt <code>user@linux84:/home/user$</code> shows the current folder. Type a command and press <kbd>Return</kbd>. Use <kbd>Backspace</kbd> to correct a mistake. To save a command's output in a file, add <code>&gt; file</code>. Use <code>&gt;&gt; file</code> to add to the end of a file instead.</p>
+<pre>user@linux84:/home/user$ echo Hello, world &gt; note.txt
+user@linux84:/home/user$ ls -l &gt;&gt; note.txt
+user@linux84:/home/user$ cat note.txt</pre>
+<p>Your files live in memory. They disappear when you restart or switch off the computer. Each file holds up to 320 characters, and the disk holds up to 32 files and folders.</p>
+
+<h2 id="commands">Command reference</h2>
+<div class="scroll"><table class="stack">
+  <thead><tr><th>Command</th><th>What it does</th></tr></thead>
+  <tbody>
+  <tr><td data-l="Command"><code>ls [-l] [folder]</code></td><td data-l="What it does">Lists files. <code>-l</code> shows sizes.</td></tr>
+  <tr><td data-l="Command"><code>cd folder</code>, <code>pwd</code></td><td data-l="What it does">Changes or shows the current folder. <code>cd</code> alone goes home.</td></tr>
+  <tr><td data-l="Command"><code>cat</code>, <code>head</code>, <code>wc</code></td><td data-l="What it does">Shows a file, its first 10 lines, or its line, word and byte counts.</td></tr>
+  <tr><td data-l="Command"><code>echo text</code></td><td data-l="What it does">Prints text. Use it with <code>&gt;</code> to write files.</td></tr>
+  <tr><td data-l="Command"><code>touch</code>, <code>mkdir</code></td><td data-l="What it does">Creates an empty file or a folder.</td></tr>
+  <tr><td data-l="Command"><code>rm [-r]</code>, <code>rmdir</code></td><td data-l="What it does">Removes files. <code>-r</code> removes a folder and its contents.</td></tr>
+  <tr><td data-l="Command"><code>cp</code>, <code>mv</code></td><td data-l="What it does">Copies or moves and renames a file.</td></tr>
+  <tr><td data-l="Command"><code>clear</code></td><td data-l="What it does">Clears the Terminal window.</td></tr>
+  <tr><td data-l="Command"><code>uname [-a]</code>, <code>neofetch</code></td><td data-l="What it does">Shows system information.</td></tr>
+  <tr><td data-l="Command"><code>date</code>, <code>uptime</code></td><td data-l="What it does">Shows the time and how long the system has been on.</td></tr>
+  <tr><td data-l="Command"><code>free</code>, <code>df</code>, <code>ps</code></td><td data-l="What it does">Shows memory, disk use and running tasks.</td></tr>
+  <tr><td data-l="Command"><code>whoami</code>, <code>hostname</code></td><td data-l="What it does">Shows the user and computer names.</td></tr>
+  <tr><td data-l="Command"><code>dmesg</code>, <code>history</code></td><td data-l="What it does">Shows startup messages or your last 8 commands.</td></tr>
+  <tr><td data-l="Command"><code>basic [file]</code></td><td data-l="What it does">Starts BASIC, or runs a BASIC program.</td></tr>
+  <tr><td data-l="Command"><code>about</code>, <code>help</code></td><td data-l="What it does">Shows the About box or the command list.</td></tr>
+  <tr><td data-l="Command"><code>reboot</code>, <code>shutdown</code></td><td data-l="What it does">Restarts or shuts down the system.</td></tr>
+  </tbody></table></div>
+<p>Programs in <code>/apps</code> run when you type their name, for example <code>hello</code> or <code>sketch</code>.</p>
+
+<h2 id="basic">Linux84 BASIC</h2>
+<div class="pair">
+  <div>
+    <p>Type <code>basic</code> to start. Lines that begin with a number are stored as a program. Lines without a number run at once. Variables are the letters A to Z and hold whole numbers. Press <kbd>&#8984;</kbd>+<kbd>.</kbd> to stop a running program.</p>
+    <pre>] 10 FOR I=1 TO 5
+] 20 PRINT I;" SQUARED IS ";I*I
+] 30 NEXT I
+] RUN
+] SAVE "squares.bas"
+] BYE</pre>
+  </div>
+  <figure class="shot"><img src="img/basic.png" alt="BASIC running hello.bas in the Terminal window" width="512" height="342"><figcaption>Running <code>hello.bas</code>.</figcaption></figure>
+</div>
+<div class="scroll"><table class="stack">
+  <thead><tr><th>Statement</th><th>Use</th></tr></thead>
+  <tbody>
+  <tr><td data-l="Statement"><code>PRINT a; "text", b</code></td><td data-l="Use">Prints values. <code>;</code> joins, <code>,</code> adds a space, a final <code>;</code> stays on the line.</td></tr>
+  <tr><td data-l="Statement"><code>INPUT "prompt"; V</code></td><td data-l="Use">Reads a number into V.</td></tr>
+  <tr><td data-l="Statement"><code>LET V = expr</code></td><td data-l="Use">Assigns a value. <code>LET</code> is optional.</td></tr>
+  <tr><td data-l="Statement"><code>IF cond THEN line|stmt</code></td><td data-l="Use">Compares with <code>= &lt;&gt; &lt; &gt; &lt;= &gt;=</code>.</td></tr>
+  <tr><td data-l="Statement"><code>GOTO</code>, <code>GOSUB</code>, <code>RETURN</code></td><td data-l="Use">Jumps and subroutines.</td></tr>
+  <tr><td data-l="Statement"><code>FOR V=a TO b STEP s</code>, <code>NEXT</code></td><td data-l="Use">Loops.</td></tr>
+  <tr><td data-l="Statement"><code>RND(n)</code>, <code>ABS(n)</code></td><td data-l="Use">A random number 0 to n&minus;1, and absolute value.</td></tr>
+  <tr><td data-l="Statement"><code>CLS</code>, <code>BEEP</code>, <code>REM</code>, <code>END</code></td><td data-l="Use">Clear, beep, comment, stop.</td></tr>
+  <tr><td data-l="Statement"><code>NEW LIST RUN SAVE LOAD FILES BYE</code></td><td data-l="Use">Program commands. BYE returns to the Terminal.</td></tr>
+  </tbody></table></div>
+<p>Two programs come on the disk: <code>basic hello.bas</code> and <code>basic guess.bas</code>, a number guessing game.</p>
+
+<h2 id="sdk">Writing your own programs</h2>
+<p>The Linux84 SDK lets you write apps in C and put them on a startup disk. You need a Linux computer with the <code>gcc-m68k-linux-gnu</code> cross compiler and Python 3. Unpack the SDK and type <code>make</code>. You get a new disk image with the example apps in <code>/apps</code>.</p>
+<pre>#include &lt;linux84.h&gt;
+
+int main(const l84_api *os, int argc, char **argv)
+{
+    os-&gt;puts("Hello, Macintosh!\n");
+    return 0;
+}</pre>
+<p>Each app gets 16K of memory at address <code>0x14000</code>. All input and output goes through the <code>os</code> table: Terminal text, keys, mouse, drawing rectangles and text, files, beep and random numbers. The SDK's <code>README.md</code> lists every call, the memory map and the disk layout.</p>
+
+<h2 id="off">Shutting down</h2>
+<p>Choose <b>Shut Down</b> from the Special menu, or type <code>shutdown</code>. When the message <i>You may now switch off your computer</i> appears, it is safe to turn the Macintosh off. Choose <b>Restart</b> or type <code>reboot</code> to start again.</p>
+
+<h2 id="trouble">If something goes wrong</h2>
+<div class="scroll"><table class="stack">
+  <thead><tr><th>What you see</th><th>What to do</th></tr></thead>
+  <tbody>
+  <tr><td data-l="What you see">Black and white stripes at startup</td><td data-l="What to do">The disk could not be read. Write the image again, or try another disk.</td></tr>
+  <tr><td data-l="What you see">A disk with a question mark</td><td data-l="What to do">The Macintosh did not find a startup disk. Check that the disk is a 400K disk and that it went in fully.</td></tr>
+  <tr><td data-l="What you see"><code>command not found</code></td><td data-l="What to do">Check the spelling. Type <code>help</code> for the list.</td></tr>
+  <tr><td data-l="What you see"><code>No space left on device</code></td><td data-l="What to do">Remove files you no longer need with <code>rm</code>.</td></tr>
+  <tr><td data-l="What you see"><code>?SYNTAX ERROR IN 20</code></td><td data-l="What to do">Line 20 of your BASIC program has a mistake. Type <code>LIST</code> to check it.</td></tr>
+  </tbody></table></div>
+
+<footer>Linux84 0.1.0-alpha. Free software; source code at <a href="https://github.com/quelaque/Linux84">github.com/quelaque/Linux84</a>. Macintosh is a trademark of its owner. Linux84 is not affiliated with Apple or with the Linux project.</footer>
+  </div>
+</article>
+</div>

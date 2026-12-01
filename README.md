@@ -1,39 +1,65 @@
 # Linux84
 
-1984 Macintosh (128K / 512K / Plus, Motorola 68000) için **400K disketten açılan**,
-grafik arayüzlü, Linux komutlarını taklit eden küçük bir işletim sistemi.
+A small Unix-like desktop operating system for the original 1984 Macintosh
+(Motorola 68000, 128K RAM). It boots from a single 400K floppy.
 
-## Önemli dürüst not
-Gerçek Linux çekirdeği 1984 Mac'te **çalışamaz**: Linux en az ~2–4 MB RAM ister
-(Mac 128K'da 128 KB var), m68k Linux MMU'lu 68020/030 ister (68000'de MMU yok) ve
-çekirdek tek başına 400K diskete sığmaz. Bu yüzden Linux84, Linux'un *kullanıcı
-deneyimini* (komutlar, dizin yapısı, açılış mesajları) sıfırdan yazılmış ~14 KB'lık
-bir çekirdekle sunar. Gerçek Linux isteyen biri için: 68030'lu Mac (IIci, SE/30 vb.)
-+ EMILE önyükleyici + Debian m68k.
+![Linux84 desktop](docs/img/desk.png)
 
-## Özellikler
-- Disketten önyükleme (kendi boot block'u, ROM `.Sony` sürücüsü ile çekirdeği yükler)
-- Linux tarzı açılış logu, masaüstü, menü çubuğu (@ / Dosya / Terminal / Yardım), saat,
-  fare imleci, simgeler, açılır menüler, "Hakkında" penceresi
-- Terminal penceresi + kabuk (ksh84), RAM dosya sistemi (`/bin /etc /home/user /tmp /dev /proc`)
-- Komutlar: `ls [-l] cd pwd cat head echo touch mkdir rmdir rm [-r] cp mv wc clear
-  uname [-a] whoami hostname date uptime free df ps neofetch history about reboot shutdown help`
-- Yönlendirme: `komut > dosya`, `komut >> dosya`
-- 128K RAM'de çalışır (çekirdek+veri 0x8000–0xFAC8)
+**Version 0.1.0-alpha**. Downloads are on the GitHub Releases page:
 
-## Derleme
+* `linux84-0.1.0-alpha.dsk`: raw 400K floppy image (emulators)
+* `linux84-0.1.0-alpha.image`: DiskCopy 4.2 image (writing real floppies)
+* `linux84-sdk-0.1.0-alpha.zip`: SDK for writing your own apps
+
+## About the name
+
+Linux84 does **not** run the Linux kernel. Linux needs at least 2–4 MB of RAM
+and a 68020/68030 with an MMU. The 1984 Macintosh has 128 KB and a 68000.
+Linux84 is its own 22 KB kernel that brings the Linux look and command set
+to that machine.
+
+## Features
+
+* Boots from floppy with its own boot blocks. The kernel and apps are loaded
+  through the ROM floppy driver.
+* Classic desktop: menu bar (File, Edit, View, Special), pull-down menus, clock,
+  disk and Trash icons, a Terminal window, mouse pointer, About box.
+* Shell commands: `ls [-l] cd pwd cat head echo touch mkdir rmdir rm [-r] cp mv
+  wc clear uname [-a] whoami hostname date uptime free df ps dmesg neofetch
+  history about reboot shutdown help`. Redirect output with `>` and `>>`.
+* **Linux84 BASIC**, an integer BASIC with `PRINT INPUT LET IF/THEN GOTO GOSUB
+  RETURN FOR/NEXT/STEP END REM CLS BEEP RND() ABS()` and `NEW LIST RUN SAVE LOAD`.
+* **SDK**: write apps in C (`sdk/`). Apps on the floppy show up in `/apps` and
+  run by name.
+* RAM filesystem: `/bin /etc /home/user /apps /tmp /dev`.
+
+## Build
+
 ```bash
-sudo apt-get install gcc-m68k-linux-gnu binutils-m68k-linux-gnu python3-pil
+sudo apt-get install gcc-m68k-linux-gnu binutils-m68k-linux-gnu python3 zip
 ```
 ```bash
 make
 ```
-Çıktı: `build/linux84.dsk` (ham 400K) ve `build/linux84.image` (DiskCopy 4.2).
-Hazır imajlar `dist/` klasöründe.
+```bash
+make release
+```
 
-## Çalıştırma
-- Emülatör: Mini vMac / Basilisk değil (68000 için Mini vMac) — `linux84.dsk`'yi pencereye sürükleyin (Mac ROM dosyası gerekir).
-- Gerçek Mac: `linux84.image`'ı 400K GCR diskete yazın (ör. Greaseweazle / FluxEngine ile) ve disketle açın.
+`make` builds `build/linux84.dsk`. `make release` also fills `dist/` with the
+release files and the SDK zip. `make host` builds a test harness that runs the
+shell and BASIC in your terminal.
 
-## Not
-Gerçek donanımda/emülatörde henüz test edilmedi (bu ortamda Mac ROM yok); derleme ve imaj üretimi doğrulandı.
+## Run
+
+* **Emulator:** open `linux84-0.1.0-alpha.dsk` in a 68000 Macintosh emulator
+  such as Mini vMac. You need your own Macintosh ROM file.
+* **Real Macintosh:** write `linux84-0.1.0-alpha.image` to a 400K floppy with
+  a flux tool (Greaseweazle, FluxEngine) and start the Mac with it inserted.
+
+## Status
+
+Alpha. The shell and BASIC are tested with the host harness. The floppy boot,
+the ROM keyboard/mouse events and app loading have not been tested on real
+hardware or an emulator yet.
+
+See [docs/manual.html](docs/manual.html) for the user's guide.

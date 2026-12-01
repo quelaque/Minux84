@@ -1,0 +1,64 @@
+/* linux84.h - Linux84 SDK public API (version 1, 0.1.0-alpha)
+ *
+ * A Linux84 app is a flat 68000 binary loaded at L84_APP_BASE and called as
+ *     int main(const l84_api *os, int argc, char **argv);
+ * Everything the app can do with the system goes through the `os` table.  */
+#ifndef LINUX84_H
+#define LINUX84_H
+
+#define L84_MAGIC        0x4C383441UL   /* 'L84A' */
+#define L84_API_VERSION  1
+#define L84_APP_BASE     0x14000UL      /* load address of apps            */
+#define L84_APP_MAX      0x4000UL       /* 16 KB max (code + data + bss)   */
+
+#define L84_SCREEN_W     512
+#define L84_SCREEN_H     342
+/* content area of the Terminal window (pixels) */
+#define L84_WIN_X0       32
+#define L84_WIN_Y0       54
+#define L84_WIN_X1       416
+#define L84_WIN_Y1       288
+
+/* fill patterns */
+#define L84_WHITE        0
+#define L84_BLACK        1
+#define L84_GRAY         2
+#define L84_LTGRAY       3
+
+/* key codes returned by getkey/pollkey */
+#define L84_KEY_RETURN   13
+#define L84_KEY_BACKSPACE 8
+
+struct l84_api {
+    unsigned long  magic;                 /* L84_MAGIC                       */
+    unsigned short version;               /* L84_API_VERSION                 */
+    unsigned short reserved;
+    /* terminal */
+    void (*putc)(char c);
+    void (*puts)(const char *s);
+    void (*putn)(int n);
+    int  (*getline)(char *buf, int max);  /* blocking line editor           */
+    int  (*getkey)(void);                 /* blocking, returns char         */
+    int  (*pollkey)(void);                /* -1 if no key waiting           */
+    void (*clear)(void);                  /* clear Terminal window          */
+    /* graphics (1-bit, 512x342, x1/y1 exclusive) */
+    void (*fill)(int x0, int y0, int x1, int y1, int pattern);
+    void (*invert)(int x0, int y0, int x1, int y1);
+    void (*frame)(int x0, int y0, int x1, int y1);
+    void (*text)(int col, int y, const char *s); /* col = x/8 (8x8 font)    */
+    /* input / time */
+    unsigned long (*ticks)(void);         /* 1/60 s since boot               */
+    void (*mouse)(int *x, int *y);
+    int  (*button)(void);                 /* 1 while mouse button is down    */
+    /* RAM filesystem */
+    int  (*fread)(const char *path, char *buf, int max);       /* -1 = error */
+    int  (*fwrite)(const char *path, const char *buf, int len);
+    /* misc */
+    void (*beep)(void);
+    unsigned char *(*screen)(void);       /* raw framebuffer, 64 bytes/row   */
+    void (*redraw)(void);                 /* repaint desktop + empty Terminal*/
+    int  (*random)(int n);                /* 0 .. n-1                        */
+};
+typedef struct l84_api l84_api;
+
+#endif
