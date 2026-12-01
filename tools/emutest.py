@@ -44,6 +44,7 @@ w16(0x830, 120); w16(0x832, 300); mu.mem_write(0x172, b"\x80")
 SYSHEAP_END = 0x5800 if RAM <= 0x20000 else 0x40000
 mu.mem_write(0x1000, b"\xA5" * (SYSHEAP_END - 0x1000))
 w32(0x2A6, 0x1400); w32(0x1400, SYSHEAP_END)       # SysZone, its bkLim
+w32(0x2AA, 0xFFFFFFFF); w32(0x118, 0xFFFFFFFF)     # at boot: no application heap yet, TheZone unset
 # ROM-owned memory between BufPtr and the screen (e.g. driver variables)
 RESERVED = 0x800
 BUFPTR = SCREEN - RESERVED
@@ -84,7 +85,10 @@ def trap(uc, intno, _):
             if SYSHEAP_END > buf: state["stop"] = "_Read into system heap at 0x%x" % buf
             uc.mem_write(buf, disk[off:off + cnt]); w32(a0 + 40, cnt); w16(a0 + 16, 0)
             uc.reg_write(UC_M68K_REG_D0, 0); stats["reads"] += 1
-    elif op == 0xA06D:                                # _InitEvents
+    elif op == 0xA06D:                                # _InitEvents: NewPtr in TheZone
+        if r32(0x118) != r32(0x2A6):
+            state["stop"] = "_InitEvents with TheZone=0x%x (not SysZone) - real ROM crashes in NewPtr" % r32(0x118)
+            uc.emu_stop(); return
         stats["initevents"] += 1
     elif op == 0xA031:                                # _GetOSEvent
         stats["events"] += 1
@@ -150,6 +154,7 @@ Image.frombytes("1", (512, 342), bytes(b ^ 0xFF for b in fb)).save(a.png)
 w32(0x1400, 0xA5A5A5A5)                              # our own bkLim marker
 heap = bytes(mu.mem_read(0x1000, SYSHEAP_END - 0x1000))
 if bootbuf < SYSHEAP_END: heap = heap[:bootbuf - 0x1000] + heap[bootbuf - 0x1000 + 1024:]
+print("TheZone restored:", r32(0x118) == 0xFFFFFFFF)
 print("system heap untouched:", heap.count(0xA5) == len(heap))
 print("ROM stack area below BufPtr untouched:", bytes(mu.mem_read(BUFPTR - 0x2000, 0x1F00)).count(0x3C) == 0x1F00)
 print("ROM area above BufPtr untouched:", bytes(mu.mem_read(BUFPTR, RESERVED)).count(0x5A) == RESERVED)

@@ -1,4 +1,4 @@
-# Linux84 SDK 0.1.3-alpha - build apps and a bootable floppy with them.
+# Linux84 SDK 0.1.4-alpha - build apps and a bootable floppy with them.
 #   make                    build every app in $(SRC) and build/linux84.dsk
 #   make SRC=myapps         use your own source folder (one .c file = one app)
 CROSS  ?= m68k-linux-gnu-

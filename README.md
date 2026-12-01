@@ -5,11 +5,11 @@ A small Unix-like desktop operating system for the original 1984 Macintosh
 
 ![Linux84 desktop](docs/img/desk.png)
 
-**Version 0.1.3-alpha**. Download from the [`dist/`](dist) folder:
+**Version 0.1.4-alpha**. Download from the [`dist/`](dist) folder:
 
-* [`linux84-0.1.3-alpha.dsk`](dist/linux84-0.1.3-alpha.dsk): raw 400K floppy image (emulators)
-* [`linux84-0.1.3-alpha.image`](dist/linux84-0.1.3-alpha.image): DiskCopy 4.2 image (writing real floppies)
-* [`linux84-sdk-0.1.3-alpha.zip`](dist/linux84-sdk-0.1.3-alpha.zip): SDK for writing your own apps
+* [`linux84-0.1.4-alpha.dsk`](dist/linux84-0.1.4-alpha.dsk): raw 400K floppy image (emulators)
+* [`linux84-0.1.4-alpha.image`](dist/linux84-0.1.4-alpha.image): DiskCopy 4.2 image (writing real floppies)
+* [`linux84-sdk-0.1.4-alpha.zip`](dist/linux84-sdk-0.1.4-alpha.zip): SDK for writing your own apps
 * [`SHA256SUMS`](dist/SHA256SUMS)
 
 ## About the name
@@ -52,9 +52,9 @@ shell and BASIC in your terminal.
 
 ## Run
 
-* **Emulator:** open `linux84-0.1.3-alpha.dsk` in a 68000 Macintosh emulator
+* **Emulator:** open `linux84-0.1.4-alpha.dsk` in a 68000 Macintosh emulator
   such as Mini vMac. You need your own Macintosh ROM file.
-* **Real Macintosh:** write `linux84-0.1.3-alpha.image` to a 400K floppy with
+* **Real Macintosh:** write `linux84-0.1.4-alpha.image` to a 400K floppy with
   a flux tool (Greaseweazle, FluxEngine) and start the Mac with it inserted.
 
 ## How it boots
@@ -109,6 +109,10 @@ History:
   mouse event then crashed the ROM's interrupt handler. The kernel now calls
   `_InitEvents` itself. The 8K below `BufPtr` (the ROM's stack at boot) is left
   alone. The crash screen shows all registers.
+* **0.1.4**: 0.1.3 crashed inside `_InitEvents` (stage `5A06D`, ApplZone
+  `FFFFFFFF`). InitEvents allocates with NewPtr in `TheZone`, and at boot the
+  application heap does not exist yet. The kernel now points `TheZone` at the
+  system heap for the call.
 
 If it still crashes, Linux84 shows its own crash screen in place of a Sad Mac:
 

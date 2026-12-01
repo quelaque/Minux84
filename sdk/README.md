@@ -1,4 +1,4 @@
-# Linux84 SDK 0.1.3-alpha
+# Linux84 SDK 0.1.4-alpha
 
 Write your own programs for Linux84 in C, build them with GCC, and put them on a
 bootable 400K floppy together with the OS.
