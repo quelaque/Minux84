@@ -10,6 +10,7 @@
 #endif
 typedef unsigned char u8; typedef unsigned short u16; typedef unsigned int u32;
 #include "font.h"
+#include "logo.h"
 #include "minux84.h"
 
 #ifdef HOST
@@ -543,7 +544,7 @@ static void do_ls(int lng,const char*p){
 }
 static void rm_rec(int n){int i;for(i=1;i<NN;i++)if(fs[i].used&&fs[i].parent==n)rm_rec(i);fs[n].used=0;}
 static void neofetch(void){
-  static const char *logo[]={"    .--.   ","   |o_o |  ","   |:_/ |  ","  //   \\ \\ "," (|     | )","/'\\_   _/`\\","\\___)=(___/","           "};
+  static const char *logo[]={"  _______  "," | _____ | "," ||>_   || "," ||     || "," ||_____|| "," |   ==  | "," |_______| ","  |_____|  "};
   static const char *k[]={"user@minux84","------------","OS: Minux84 0.2.0-alpha","Host: Macintosh 128K/512K","CPU: MC68000 7.83 MHz","Display: 512x342 1-bit","Shell: ksh84 + BASIC",0};
   int i; for(i=0;i<8;i++){ kputs(logo[i]); kputc(' '); if(k[i])kputs(k[i]); else { kputs("Memory: "); kputn(MEMTOP/1024); kputs("K"); } kputc('\n'); }
 }
@@ -633,7 +634,14 @@ static void exec(char*line){
 static void prompt(void){ char b[64]; path_of(cwd,b); kputs("user@minux84:"); kputs(b); kputs("$ "); }
 
 /* ---------------- desktop ---------------- */
-static const u16 penguin[12]={0x07C0,0x0FE0,0x0BA0,0x0FE0,0x0EE0,0x1C70,0x3838,0x3838,0x3838,0x1C70,0x0FE0,0x1830};
+/* the 32x32 logo at byte column bx, row y; scale 2 doubles every pixel */
+static void draw_logo32(int bx,int y,int scale){
+  int r,c;
+  if(scale==1){ for(r=0;r<32;r++){ u8*p=scr+((y+r)<<6)+bx; u32 v=logo32[r]; p[0]=v>>24; p[1]=v>>16; p[2]=v>>8; p[3]=v; } return; }
+  for(r=0;r<32;r++){ int c0=-1,c1=-1;            /* paint white only inside the outline */
+    for(c=0;c<32;c++) if(logo32[r]&(0x80000000UL>>c)){ if(c0<0)c0=c; c1=c; }
+    for(c=c0;c>=0&&c<=c1;c++) rect(bx*8+c*2,y+r*2,bx*8+c*2+2,y+r*2+2,(logo32[r]&(0x80000000UL>>c))?P_BLACK:P_WHITE); }
+}
 static void corners(void){ static const u8 cw[5]={5,3,2,1,1}; int i;
   for(i=0;i<5;i++){ rect(0,i,cw[i],i+1,P_BLACK); rect(W-cw[i],i,W,i+1,P_BLACK); rect(0,H-1-i,cw[i],H-i,P_BLACK); rect(W-cw[i],H-1-i,W,H-i,P_BLACK); } }
 #define NM 5
@@ -647,7 +655,7 @@ static const char *mi[NM][6]={
   {"Clear Screen","-","Restart","Shut Down",0}};
 static void draw_menubar(void){
   rect(0,0,W,19,P_WHITE); rect(0,19,W,20,P_BLACK); int r,m;
-  for(r=0;r<12;r++){ scr[((4+r)<<6)+1]=penguin[r]>>8; scr[((4+r)<<6)+2]=penguin[r]&0xFF; }
+  for(r=0;r<16;r++){ scr[((2+r)<<6)+1]=logo16[r]>>8; scr[((2+r)<<6)+2]=logo16[r]&0xFF; }
   for(m=1;m<NM;m++) dstr(mbx[m],6,mt[m],0);
 }
 static void draw_clock(void){ u32 s=TIMEG%86400; char b[6]; b[0]='0'+s/36000; b[1]='0'+(s/3600)%10; b[2]=':'; b[3]='0'+(s/600)%6; b[4]='0'+(s/60)%10; b[5]=0; dstr(58,6,b,0); }
@@ -693,12 +701,12 @@ static void about(void){
   mhide(); tcursor(0);
   int bx=16,y=96,bw=32,h=104; save_rect(bx-1,y-1,bw+2,h+3);
   rect(bx*8,y,(bx+bw)*8,y+h,P_WHITE); frame(bx*8,y,(bx+bw)*8,y+h); frame(bx*8+3,y+3,(bx+bw)*8-3,y+h-3); frame(bx*8+4,y+4,(bx+bw)*8-4,y+h-4);
-  int r; for(r=0;r<12;r++){ scr[((y+12+r)<<6)+bx+2]=penguin[r]>>8; scr[((y+12+r)<<6)+bx+3]=penguin[r]&0xFF; }
-  dstr(bx+6,y+14,"Minux84  0.2.0-alpha",0);
-  dstr(bx+2,y+32,"A tiny Unix-like desktop OS",0);
-  dstr(bx+2,y+42,"for the 1984 Macintosh.",0);
-  dstr(bx+2,y+52,"68000 / 128K RAM / 400K disk",0);
-  button(bx+12,y+72,8,"OK");
+  draw_logo32(bx+2,y+9,1);
+  dstr(bx+7,y+15,"Minux84 0.2.0-alpha",0);
+  dstr(bx+7,y+27,"mini Unix for 1984",0);
+  dstr(bx+2,y+48,"A tiny desktop OS for the",0);
+  dstr(bx+2,y+58,"Mac: 128K RAM, 400K disk.",0);
+  button(bx+12,y+74,8,"OK");
   mshow(); wait_click(); mhide(); restore_rect(); mshow();
 }
 static void shutdown(void){
@@ -774,13 +782,8 @@ static int readline(char*buf,int max){
 
 /* ---------------- boot ---------------- */
 static void delay(int t){ u32 e=TICKS+t; while(TICKS<e) hw_poll(); }
-static void happy(int x,int y){
-  rect(x,y,x+32,y+42,P_WHITE); frame(x,y,x+32,y+42); frame(x+4,y+4,x+28,y+24);
-  rect(x+11,y+9,x+13,y+13,P_BLACK); rect(x+19,y+9,x+21,y+13,P_BLACK);
-  rect(x+11,y+19,x+21,y+20,P_BLACK); rect(x+10,y+18,x+11,y+19,P_BLACK); rect(x+21,y+18,x+22,y+19,P_BLACK);
-  rect(x+16,y+30,x+27,y+31,P_BLACK); rect(x,y+35,x+32,y+36,P_BLACK); }
 static void splash(void){
-  rect(0,0,W,H,P_GRAY); corners(); happy(240,150); delay(60);
+  rect(0,0,W,H,P_GRAY); corners(); draw_logo32(28,138,2); delay(60);
   rect(0,0,W,H,P_GRAY); corners();
   rect(160,140,352,188,P_WHITE); frame(160,140,352,188); frame(163,143,349,185);
   dctr(154,"Welcome to Minux84"); dctr(168,"0.2.0-alpha"); delay(90);

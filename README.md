@@ -24,6 +24,8 @@ its own 24 KB kernel that brings a Unix look and command set to that machine.
 
 * Boots from floppy with its own boot blocks. The kernel and apps are loaded
   through the ROM floppy driver.
+* The Minux84 logo: a compact computer with a `>_` prompt on its screen
+  (`docs/logo.txt`, `src/logo.h`), in the menu bar, the start-up screen and About.
 * Classic desktop: menu bar (File, Edit, View, Special), pull-down menus, clock,
   disk and Trash icons, a Terminal window, mouse pointer, About box.
 * Shell commands: `ls [-l] cd pwd cat head echo touch mkdir rmdir rm [-r] cp mv
