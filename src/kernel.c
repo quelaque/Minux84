@@ -90,7 +90,7 @@ static void hw_poll(void){}
 #define SCC_A_CTL 2
 #define IWM(n)    (*(volatile u8*)(0xDFE1FF + ((n)<<9)))
 
-#define EQN 16
+#define EQN 64      /* room for keys typed during the start-up screen */
 static Event evq[EQN]; static int eqh, eqt;
 static void post(u16 what,u32 msg,u16 mods){
   int n=(eqt+1)%EQN; if(n==eqh) return;

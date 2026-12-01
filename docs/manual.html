@@ -1,217 +1,620 @@
 <title>Minux84 User's Guide</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,600;0,700;1,400&family=Pixelify+Sans:wght@400;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500&family=EB+Garamond:ital,wght@0,400;0,600;1,400&family=Courier+Prime&display=swap" rel="stylesheet">
 <style>
-/* VOICE work: a 1984 owner's guide, printed in black on white
-   IDEA the manual that came in the box, read inside a period desktop window
-   PICTURE the real Minux84 screen, pixel for pixel, in a window frame
-   COLOUR one-bit: white paper, black ink, 50% dither gray desktop
-   TYPE Pixelify Sans for window chrome, EB Garamond for the printed text
-   LAYOUT menu bar, then one window holding the guide; screen shot full width under the title */
-:root{color-scheme:light;--paper:#fff;--ink:#000}
+/* VOICE everyday: a 1990-style owner's guide, calm and plain
+   IDEA the spiral-bound getting-started book that came in the box, one sheet per spread
+   PICTURE real Minux84 screens, labelled with fine callout lines as in a printed manual
+   COLOUR white paper, black text, one deep green for display type and chapter tabs
+   TYPE Cormorant Garamond (condensed display) + EB Garamond (text) + Courier Prime (listings)
+   LAYOUT sheets on a pale desk; a three-column grid, heads in the narrow left column */
+:root{color-scheme:light;--paper:#fff;--ink:#1a1a1a;--green:#2c6a47;--desk:#e7e6e1;--rule:#1a1a1a}
 *{box-sizing:border-box;min-width:0}
-html,body{background:var(--paper)}
-body{margin:0;color:var(--ink);font:17px/1.55 "EB Garamond",Georgia,serif;overflow-x:clip;
-  background-color:#fff;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='2' height='2'%3E%3Crect width='1' height='1'/%3E%3Crect x='1' y='1' width='1' height='1'/%3E%3C/svg%3E");image-rendering:pixelated}
-.ui{font-family:"Pixelify Sans",monospace}
-.menubar{position:sticky;top:0;z-index:5;background:#fff;border-bottom:2px solid #000;display:flex;gap:22px;align-items:center;padding:4px max(5vw,16px,env(safe-area-inset-left,0px));font:600 16px "Pixelify Sans",monospace;white-space:nowrap;overflow-x:auto}
-.menubar a{color:#000;text-decoration:none;padding:2px 8px}
-.menubar a:hover,.menubar a:focus{background:#000;color:#fff;outline:none}
-.menubar .clock{margin-left:auto}
-.menubar svg{display:block}
-.desk{padding:28px max(5vw,16px,env(safe-area-inset-right,0px)) 48px max(5vw,16px,env(safe-area-inset-left,0px))}
-.win{max-width:1000px;margin:0 auto;background:#fff;border:2px solid #000;box-shadow:4px 4px 0 #000}
-.title{position:relative;height:30px;border-bottom:2px solid #000;display:flex;align-items:center;justify-content:center;
-  background:repeating-linear-gradient(#fff 0 4px,#000 4px 6px);background-clip:content-box;padding:5px 3px}
-.title span{background:#fff;padding:0 12px;font:600 17px "Pixelify Sans",monospace;white-space:nowrap}
-.close{position:absolute;left:12px;top:7px;width:16px;height:16px;border:2px solid #000;background:#fff;box-shadow:0 0 0 3px #fff}
-.body{padding:clamp(20px,4vw,48px)}
-h1{font:700 clamp(36px,6vw,52px)/1.05 "EB Garamond",serif;letter-spacing:-.02em;margin:0 0 8px}
-.lede{font-size:20px;margin:0 0 26px;max-width:40em}
-h2{font:700 30px/1.1 "EB Garamond",serif;margin:52px 0 12px;padding-top:12px;border-top:3px double #000;scroll-margin-top:50px}
-h3{font:600 21px/1.2 "EB Garamond",serif;margin:26px 0 6px}
-p,li{max-width:44em}
-.shot{border:2px solid #000;margin:0}
-.shot img{display:block;width:100%;image-rendering:pixelated}
-figcaption{border-top:2px solid #000;padding:6px 12px;font-size:15px;font-style:italic}
-.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:24px}
-.dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:18px;margin:16px 0}
-.btn{display:block;border:2px solid #000;border-radius:10px;box-shadow:0 0 0 3px #fff,0 0 0 5px #000;margin:5px;padding:12px 14px;color:#000;text-decoration:none;background:#fff}
-.btn:hover,.btn:focus{background:#000;color:#fff;outline:none}
-.btn b{display:block;font:600 17px "Pixelify Sans",monospace}
-.btn small{font-size:15px}
-.scroll{overflow-x:auto;border:2px solid #000;margin:12px 0}
-table{border-collapse:collapse;width:100%;font-size:16px}
-th,td{text-align:left;vertical-align:top;padding:7px 10px;border-bottom:1px solid #000}
-th{font:600 15px "Pixelify Sans",monospace;background:#000;color:#fff}
-tr:last-child td{border-bottom:0}
-code,pre,kbd{font-family:"Pixelify Sans",monospace;font-size:15px}
-td code{white-space:nowrap}
-pre{border:2px solid #000;padding:12px 14px;overflow-x:auto;line-height:1.35;margin:12px 0;background:#fff}
-kbd{border:1px solid #000;border-bottom-width:3px;border-radius:4px;padding:0 5px}
-.note{border:2px solid #000;padding:12px 16px 12px 64px;position:relative;margin:18px 0;max-width:46em}
-.note::before{content:"!";position:absolute;left:14px;top:12px;width:34px;height:34px;border:3px solid #000;border-radius:50%;font:700 22px/28px "EB Garamond",serif;text-align:center}
-ol.steps{padding-left:1.3em}
-ol.steps li{margin:6px 0}
-.spec{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:0;border:2px solid #000;margin:12px 0}
-.spec div{padding:10px 14px;border:1px solid #000}
-.spec b{display:block;font:600 15px "Pixelify Sans",monospace}
-footer{margin-top:52px;padding-top:12px;border-top:3px double #000;font-size:15px}
-@media(max-width:600px){table{font-size:14px}th,td{padding:6px 5px}.stack thead{display:none}.stack tr{display:grid;padding:8px 0;border-bottom:1px solid #000}.stack td{border:0;padding:2px 8px}.stack td::before{content:attr(data-l);display:block;font:600 12px "Pixelify Sans",monospace}.menubar{gap:8px}}
+html,body{background:var(--desk)}
+body{margin:0;color:var(--ink);font:17px/1.42 "EB Garamond",Garamond,Georgia,serif;overflow-x:clip}
+a{color:inherit;text-decoration-thickness:1px;text-underline-offset:2px}
+.book{padding:28px max(4vw,12px,env(safe-area-inset-right,0px)) 60px max(4vw,12px,env(safe-area-inset-left,0px))}
+.sheet{position:relative;max-width:950px;margin:0 auto 28px;background:var(--paper);box-shadow:0 1px 2px rgba(0,0,0,.18),0 6px 18px rgba(0,0,0,.06);padding:72px 64px 56px 92px;min-height:560px}
+.sheet::before{content:"";position:absolute;left:22px;top:28px;bottom:28px;width:14px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='30'%3E%3Crect x='0' y='11' width='14' height='7' rx='2' fill='%23333'/%3E%3C/svg%3E") repeat-y}
+.tab{position:absolute;top:0;right:0;width:58%;height:46px;background:var(--green);color:#fff;font:400 26px/46px "Cormorant Garamond",serif;text-align:right;padding-right:22px}
+.folio{display:flex;justify-content:space-between;align-items:baseline;margin-top:44px;font-size:14px;color:#333}
+.folio span:nth-child(2){flex:1;text-align:center}
+.display{font-family:"Cormorant Garamond",Garamond,serif;font-weight:400;color:var(--green);letter-spacing:-.01em}
+h1.display{font-size:46px;line-height:1.02;margin:0}
+h2.display{font-size:31px;line-height:1.08;margin:0 0 12px}
+h3.display{font-size:24px;line-height:1.1;margin:0 0 6px}
+.row{display:grid;grid-template-columns:200px minmax(0,1fr) minmax(0,1fr);column-gap:34px;margin-top:34px}
+.row>.head{grid-column:1}
+.row>.two{grid-column:2/4}
+.row>.c2{grid-column:2}
+.row>.c3{grid-column:3}
+.cols{columns:2;column-gap:34px}
+.cols>*{break-inside:avoid}
+p{margin:0 0 .75em;max-width:38em}
+ul.sq{list-style:none;padding:0;margin:0 0 .8em}
+ul.sq li{position:relative;padding-left:1.25em;margin:0 0 .4em}
+ul.sq li::before{content:"";position:absolute;left:.1em;top:.55em;width:.38em;height:.38em;background:var(--ink)}
+ol.steps{list-style:none;counter-reset:s;padding:0;margin:0}
+ol.steps>li{counter-increment:s;position:relative;padding-left:1.5em;margin:0 0 1.1em;break-inside:avoid}
+ol.steps>li::before{content:counter(s) ".";position:absolute;left:0;font-weight:600}
+ol.steps>li>b:first-child{display:block;font-weight:600;margin-bottom:.25em}
+hr{border:0;border-top:1px solid var(--rule);margin:36px 0 0}
+code,kbd,pre{font-family:"Courier Prime",Courier,monospace;font-size:.88em}
+kbd{border:1px solid #555;border-radius:3px;padding:0 .3em;white-space:nowrap}
+pre{margin:.3em 0 1em;line-height:1.35;white-space:pre-wrap;overflow-wrap:anywhere}
+.shot{margin:0;display:block}
+.shot img{display:block;image-rendering:pixelated;image-rendering:crisp-edges;border:1px solid #000;max-width:100%;height:auto}
+.cap{font-size:14px;line-height:1.3;margin-top:6px}
+.terms{display:grid;grid-template-columns:max-content minmax(0,1fr);column-gap:22px;row-gap:6px;margin:0}
+.terms dt{font-family:"Courier Prime",Courier,monospace;font-size:15px;white-space:nowrap;padding-top:2px}
+.terms dd{margin:0}
+.terms.prose{grid-template-columns:minmax(0,14em) minmax(0,1fr);row-gap:10px}
+.terms.prose dt{font-family:inherit;font-size:inherit;white-space:normal;font-weight:600;padding:0}
+/* labelled figures: callouts with fine leader lines */
+.callfig{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,514px) minmax(0,1fr);column-gap:12px;margin-left:-40px;margin-right:-20px;align-items:start;justify-content:center;margin:22px 0 8px}
+.callfig .img{grid-column:2;position:relative}
+.callfig .img img{display:block;width:100%;height:auto;image-rendering:pixelated;image-rendering:crisp-edges;border:1px solid #000}
+.callfig .side{position:relative;align-self:stretch;font-size:13px;line-height:1.25}
+.callfig .side.l{grid-column:1;grid-row:1;text-align:right}
+.callfig .side.r{grid-column:3;grid-row:1}
+.callfig .lab{position:absolute;left:0;right:0}
+.callfig svg.lines{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+.callfig .mk{display:none}
+.legend{display:none;margin:8px 0 0;padding-left:1.4em;font-size:15px}
+/* cover */
+.cover{min-height:min(1180px,135vw);padding-top:64px}
+.cover .logo{width:64px;height:64px;image-rendering:pixelated;image-rendering:crisp-edges}
+.cover h1{font:400 44px/1.05 "Cormorant Garamond",serif;color:var(--green);margin:22px 0 0}
+.cover .big{position:absolute;right:34px;top:34px;bottom:34px;writing-mode:vertical-rl;transform:rotate(180deg);font:400 clamp(110px,19vw,190px)/0.86 "Cormorant Garamond",serif;color:var(--green);letter-spacing:-.02em;text-align:right;white-space:nowrap}
+.cover .ver{position:absolute;left:92px;bottom:56px;font-size:15px}
+.dl{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;margin:6px 0 4px}
+.dl a{display:block;border-top:1px solid #000;padding-top:8px;text-decoration:none}
+.dl a b{display:block;font-family:"Cormorant Garamond",serif;font-weight:500;font-size:20px;color:var(--green);overflow-wrap:anywhere}
+.dl a span{font-size:14px}
+.dl a:hover b,.dl a:focus-visible b{text-decoration:underline}
+.toc{display:grid;grid-template-columns:200px minmax(0,1fr);column-gap:34px;row-gap:26px;margin-top:150px}
+.toc .lbl{font:400 24px/1.1 "Cormorant Garamond",serif;color:var(--green);text-align:right}
+.toc .ttl{font:400 26px/1.1 "Cormorant Garamond",serif}
+.toc .ttl a{text-decoration:none}
+.toc ul{list-style:none;margin:8px 0 0;padding:0;font-size:16px;line-height:1.5}
+.back{background:#a9a9a4;color:#111}
+.back .colo{max-width:30em;font-size:15.5px}
+.back .colo h2{font:400 24px/1.1 "Cormorant Garamond",serif;margin:0 0 10px}
+.note{font-size:15px;border-left:3px solid var(--green);padding-left:12px;margin:14px 0}
+@media (max-width:860px){
+  .sheet{padding:64px 26px 40px 50px}
+  .sheet::before{left:12px;width:10px;background-size:10px 30px}
+  .row{grid-template-columns:minmax(0,1fr);row-gap:10px}
+  .row>.head,.row>.two,.row>.c2,.row>.c3{grid-column:1}
+  .toc{grid-template-columns:minmax(0,1fr);margin-top:70px;row-gap:14px}
+  .toc .lbl{text-align:left;font-size:20px}
+  .callfig{grid-template-columns:minmax(0,1fr);margin-left:0;margin-right:0}
+  .callfig .img{grid-column:1}
+  .callfig .side,.callfig svg.lines{display:none}
+  .callfig .mk{display:flex;position:absolute;width:20px;height:20px;margin:-10px 0 0 -10px;border-radius:50%;background:var(--green);color:#fff;font:600 12px/20px "EB Garamond",serif;justify-content:center}
+  .legend{display:block}
+  .terms.prose{grid-template-columns:minmax(0,1fr);row-gap:2px}
+  .terms.prose dd{margin-bottom:10px}
+  .cover .big{font-size:clamp(84px,24vw,140px);right:14px}
+  .cover .ver{left:50px}
+  .tab{width:72%;font-size:22px}
+  .cols{columns:1}
+}
 </style>
 
-<nav class="menubar ui" aria-label="Sections">
-  <svg width="18" height="18" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><path d="M2 0h1v1h-1zM3 0h1v1h-1zM4 0h1v1h-1zM5 0h1v1h-1zM6 0h1v1h-1zM7 0h1v1h-1zM8 0h1v1h-1zM9 0h1v1h-1zM10 0h1v1h-1zM11 0h1v1h-1zM12 0h1v1h-1zM13 0h1v1h-1zM2 1h1v1h-1zM13 1h1v1h-1zM2 2h1v1h-1zM4 2h1v1h-1zM5 2h1v1h-1zM6 2h1v1h-1zM7 2h1v1h-1zM8 2h1v1h-1zM9 2h1v1h-1zM10 2h1v1h-1zM11 2h1v1h-1zM13 2h1v1h-1zM2 3h1v1h-1zM4 3h1v1h-1zM6 3h1v1h-1zM7 3h1v1h-1zM8 3h1v1h-1zM9 3h1v1h-1zM10 3h1v1h-1zM11 3h1v1h-1zM13 3h1v1h-1zM2 4h1v1h-1zM4 4h1v1h-1zM5 4h1v1h-1zM7 4h1v1h-1zM8 4h1v1h-1zM9 4h1v1h-1zM10 4h1v1h-1zM11 4h1v1h-1zM13 4h1v1h-1zM2 5h1v1h-1zM4 5h1v1h-1zM6 5h1v1h-1zM7 5h1v1h-1zM8 5h1v1h-1zM9 5h1v1h-1zM10 5h1v1h-1zM11 5h1v1h-1zM13 5h1v1h-1zM2 6h1v1h-1zM4 6h1v1h-1zM5 6h1v1h-1zM6 6h1v1h-1zM7 6h1v1h-1zM11 6h1v1h-1zM13 6h1v1h-1zM2 7h1v1h-1zM4 7h1v1h-1zM5 7h1v1h-1zM6 7h1v1h-1zM7 7h1v1h-1zM8 7h1v1h-1zM9 7h1v1h-1zM10 7h1v1h-1zM11 7h1v1h-1zM13 7h1v1h-1zM2 8h1v1h-1zM4 8h1v1h-1zM5 8h1v1h-1zM6 8h1v1h-1zM7 8h1v1h-1zM8 8h1v1h-1zM9 8h1v1h-1zM10 8h1v1h-1zM11 8h1v1h-1zM13 8h1v1h-1zM2 9h1v1h-1zM13 9h1v1h-1zM2 10h1v1h-1zM13 10h1v1h-1zM2 11h1v1h-1zM9 11h1v1h-1zM10 11h1v1h-1zM11 11h1v1h-1zM13 11h1v1h-1zM2 12h1v1h-1zM13 12h1v1h-1zM2 13h1v1h-1zM13 13h1v1h-1zM2 14h1v1h-1zM3 14h1v1h-1zM4 14h1v1h-1zM5 14h1v1h-1zM6 14h1v1h-1zM7 14h1v1h-1zM8 14h1v1h-1zM9 14h1v1h-1zM10 14h1v1h-1zM11 14h1v1h-1zM12 14h1v1h-1zM13 14h1v1h-1zM3 15h1v1h-1zM4 15h1v1h-1zM5 15h1v1h-1zM6 15h1v1h-1zM7 15h1v1h-1zM8 15h1v1h-1zM9 15h1v1h-1zM10 15h1v1h-1zM11 15h1v1h-1zM12 15h1v1h-1z"/></svg>
-  <a href="#install">File</a><a href="#desktop">Edit</a><a href="#commands">View</a><a href="#basic">Special</a><a href="#sdk">SDK</a>
-  <span class="clock">v0.2.0&#8209;alpha</span>
-</nav>
+<div class="book">
 
-<div class="desk">
-<article class="win">
-  <div class="title"><div class="close" aria-hidden="true"></div><span>Minux84 User's Guide</span></div>
-  <div class="body">
+<!-- cover -->
+<section class="sheet cover" aria-label="Cover">
+  <canvas class="logo" id="coverlogo" width="32" height="32" role="img" aria-label="Minux84 logo: a compact computer with a prompt on its screen"></canvas>
+  <h1>Getting Started<br>With Minux84</h1>
+  <div class="big" aria-hidden="true">Getting Started</div>
+  <div class="ver">Version 0.2.0-alpha</div>
+</section>
 
-<h1>Minux84 User's Guide</h1>
-<p class="lede">Minux84 gives the 1984 Macintosh a Unix-style desktop: a Terminal with familiar commands, a built-in BASIC, and apps you write yourself. It all starts from one 400K disk.</p>
-
-<figure class="shot"><img src="img/desk.png" alt="The Minux84 desktop: a menu bar, a Terminal window showing neofetch and ls, a disk icon and a Trash can" width="512" height="342">
-<figcaption>The Minux84 desktop. Version 0.2.0-alpha.</figcaption></figure>
-
-<div class="note"><b>About this release.</b> This is an alpha version. Start-up, the desktop, the Terminal, BASIC and apps have been tested on an emulated 68000 with a model of the Macintosh hardware (keyboard, mouse, timers), in 128K, 512K and 4 MB memory. They have not yet been tried on a real Macintosh. Minux84 is its own small system. It does not contain the Linux kernel, which needs about 4 MB of memory; the 1984 Macintosh has 128K.</div>
-
-<h2 id="get">What you need</h2>
-<div class="spec">
-  <div><b>Computer</b>Macintosh 128K, 512K or Plus</div>
-  <div><b>Processor</b>Motorola 68000</div>
-  <div><b>Memory</b>128K or more</div>
-  <div><b>Disk</b>One 400K single-sided disk</div>
-</div>
-<p>You can also use a 68000 Macintosh emulator such as Mini vMac. An emulator needs a Macintosh ROM file, which you must supply yourself.</p>
-
-<h3>Downloads</h3>
-<div class="dl">
-  <a class="btn" href="https://github.com/quelaque/Minux84/raw/claude/modest-goldberg-2zjcpk/dist/minux84-0.2.0-alpha.dsk"><b>Minux84 Disk (.dsk)</b><small>400K raw image, for emulators</small></a>
-  <a class="btn" href="https://github.com/quelaque/Minux84/raw/claude/modest-goldberg-2zjcpk/dist/minux84-0.2.0-alpha.image"><b>Minux84 Disk (.image)</b><small>DiskCopy 4.2, for writing a floppy</small></a>
-  <a class="btn" href="https://github.com/quelaque/Minux84/raw/claude/modest-goldberg-2zjcpk/dist/minux84-sdk-0.2.0-alpha.zip"><b>Minux84 SDK (.zip)</b><small>Headers, libraries, examples, tools</small></a>
-</div>
-<p>All files and their SHA-256 checksums are in the <a href="https://github.com/quelaque/Minux84/tree/claude/modest-goldberg-2zjcpk/dist">dist folder</a> of the source repository.</p>
-
-<h2 id="install">Making a startup disk</h2>
-<h3>With an emulator</h3>
-<ol class="steps">
-  <li>Download <code>minux84-0.2.0-alpha.dsk</code>.</li>
-  <li>Start the emulator with your ROM file.</li>
-  <li>Drag the disk image onto the emulator window. Minux84 starts up.</li>
-</ol>
-<h3>With a real Macintosh</h3>
-<ol class="steps">
-  <li>Download <code>minux84-0.2.0-alpha.image</code>.</li>
-  <li>Write it to a 400K disk using a flux tool such as Greaseweazle or FluxEngine.</li>
-  <li>Switch off the Macintosh, insert the disk, and switch it on.</li>
-</ol>
-
-<h2 id="start">Starting up</h2>
-<p>The disk drive reads for a moment and stops, then a smiling computer appears. Then a box reads <i>Welcome to Minux84</i>, and the desktop opens with the Terminal ready for you to type. Startup takes a few seconds. To see the system's startup messages later, type <code>dmesg</code>.</p>
-
-<h2 id="desktop">The desktop</h2>
-<p>To open a menu, press the mouse button on its name in the menu bar. Keep the button down, move to a command, and release. Commands shown in gray are not available in this version.</p>
-<div class="scroll"><table class="stack">
-  <thead><tr><th>Menu</th><th>Commands</th></tr></thead>
-  <tbody>
-  <tr><td data-l="Menu">Minux84 logo (the little computer)</td><td data-l="Commands">About Minux84&hellip; shows the version. Command List types <code>help</code> for you.</td></tr>
-  <tr><td data-l="Menu">File</td><td data-l="Commands">New Terminal clears the window. BASIC starts Minux84 BASIC.</td></tr>
-  <tr><td data-l="Menu">Edit</td><td data-l="Commands">Undo, Cut, Copy and Paste are reserved for a later version.</td></tr>
-  <tr><td data-l="Menu">View</td><td data-l="Commands">Runs <code>neofetch</code>, <code>ls -l</code>, <code>uname -a</code> or <code>date</code>.</td></tr>
-  <tr><td data-l="Menu">Special</td><td data-l="Commands">Clear Screen, Restart and Shut Down.</td></tr>
-  </tbody></table></div>
-<p>Click the <b>Minux84</b> disk icon to list the top folder (<code>ls /</code>). Click the <b>Trash</b> to list <code>/tmp</code>. The clock in the top right corner shows the Macintosh's time.</p>
-
-<h2 id="terminal">Using the Terminal</h2>
-<p>The prompt <code>user@minux84:/home/user$</code> shows the current folder. Type a command and press <kbd>Return</kbd>. Use <kbd>Backspace</kbd> to correct a mistake. To save a command's output in a file, add <code>&gt; file</code>. Use <code>&gt;&gt; file</code> to add to the end of a file instead.</p>
-<pre>user@minux84:/home/user$ echo Hello, world &gt; note.txt
-user@minux84:/home/user$ ls -l &gt;&gt; note.txt
-user@minux84:/home/user$ cat note.txt</pre>
-<p>Your files live in memory. They disappear when you restart or switch off the computer. Each file holds up to 320 characters, and the disk holds up to 32 files and folders.</p>
-
-<h2 id="commands">Command reference</h2>
-<div class="scroll"><table class="stack">
-  <thead><tr><th>Command</th><th>What it does</th></tr></thead>
-  <tbody>
-  <tr><td data-l="Command"><code>ls [-l] [folder]</code></td><td data-l="What it does">Lists files. <code>-l</code> shows sizes.</td></tr>
-  <tr><td data-l="Command"><code>cd folder</code>, <code>pwd</code></td><td data-l="What it does">Changes or shows the current folder. <code>cd</code> alone goes home.</td></tr>
-  <tr><td data-l="Command"><code>cat</code>, <code>head</code>, <code>wc</code></td><td data-l="What it does">Shows a file, its first 10 lines, or its line, word and byte counts.</td></tr>
-  <tr><td data-l="Command"><code>echo text</code></td><td data-l="What it does">Prints text. Use it with <code>&gt;</code> to write files.</td></tr>
-  <tr><td data-l="Command"><code>touch</code>, <code>mkdir</code></td><td data-l="What it does">Creates an empty file or a folder.</td></tr>
-  <tr><td data-l="Command"><code>rm [-r]</code>, <code>rmdir</code></td><td data-l="What it does">Removes files. <code>-r</code> removes a folder and its contents.</td></tr>
-  <tr><td data-l="Command"><code>cp</code>, <code>mv</code></td><td data-l="What it does">Copies or moves and renames a file.</td></tr>
-  <tr><td data-l="Command"><code>clear</code></td><td data-l="What it does">Clears the Terminal window.</td></tr>
-  <tr><td data-l="Command"><code>uname [-a]</code>, <code>neofetch</code></td><td data-l="What it does">Shows system information.</td></tr>
-  <tr><td data-l="Command"><code>date</code>, <code>uptime</code></td><td data-l="What it does">Shows the time and how long the system has been on.</td></tr>
-  <tr><td data-l="Command"><code>free</code>, <code>df</code>, <code>ps</code></td><td data-l="What it does">Shows memory, disk use and running tasks.</td></tr>
-  <tr><td data-l="Command"><code>whoami</code>, <code>hostname</code></td><td data-l="What it does">Shows the user and computer names.</td></tr>
-  <tr><td data-l="Command"><code>dmesg</code>, <code>history</code></td><td data-l="What it does">Shows startup messages or your last 8 commands.</td></tr>
-  <tr><td data-l="Command"><code>basic [file]</code></td><td data-l="What it does">Starts BASIC, or runs a BASIC program.</td></tr>
-  <tr><td data-l="Command"><code>about</code>, <code>help</code></td><td data-l="What it does">Shows the About box or the command list.</td></tr>
-  <tr><td data-l="Command"><code>reboot</code>, <code>shutdown</code></td><td data-l="What it does">Restarts or shuts down the system.</td></tr>
-  </tbody></table></div>
-<p>Programs in <code>/apps</code> run when you type their name, for example <code>hello</code> or <code>sketch</code>.</p>
-
-<h2 id="basic">Minux84 BASIC</h2>
-<div class="pair">
-  <div>
-    <p>Type <code>basic</code> to start. Lines that begin with a number are stored as a program. Lines without a number run at once. Variables are the letters A to Z and hold whole numbers. Press <kbd>&#8984;</kbd>+<kbd>.</kbd> to stop a running program.</p>
-    <pre>] 10 FOR I=1 TO 5
-] 20 PRINT I;" SQUARED IS ";I*I
-] 30 NEXT I
-] RUN
-] SAVE "squares.bas"
-] BYE</pre>
+<!-- about this book -->
+<section class="sheet" aria-label="About this book">
+  <p style="font-size:19px;margin-bottom:14px"><b>Minux84</b></p>
+  <p>Minux84 is free software. You may copy, share and change this book and the software it describes.</p>
+  <p>This is an alpha version. It has been tested on an emulated 68000 with a model of the Macintosh hardware (keyboard, mouse and timers) in 128K, 512K and 4&nbsp;MB of memory, and its keyboard and mouse have been tried in the Infinite Mac emulator. It has not yet been tried on a real Macintosh.</p>
+  <p>Minux84 is its own small system. It does not contain the Linux kernel, which needs about 4&nbsp;MB of memory; the 1984 Macintosh has 128K.</p>
+  <div class="cols" style="margin-top:48px;font-size:15.5px">
+    <p>© 2026 the Minux84 authors<br>Source: <a href="https://github.com/quelaque/Minux84">github.com/quelaque/Minux84</a></p>
+    <p>Macintosh is a trademark of Apple Inc. Minux84 is not made, endorsed or supported by Apple, and is not part of the Linux project.</p>
   </div>
-  <figure class="shot"><img src="img/basic.png" alt="BASIC running hello.bas in the Terminal window" width="512" height="342"><figcaption>Running <code>hello.bas</code>.</figcaption></figure>
-</div>
-<div class="scroll"><table class="stack">
-  <thead><tr><th>Statement</th><th>Use</th></tr></thead>
-  <tbody>
-  <tr><td data-l="Statement"><code>PRINT a; "text", b</code></td><td data-l="Use">Prints values. <code>;</code> joins, <code>,</code> adds a space, a final <code>;</code> stays on the line.</td></tr>
-  <tr><td data-l="Statement"><code>INPUT "prompt"; V</code></td><td data-l="Use">Reads a number into V.</td></tr>
-  <tr><td data-l="Statement"><code>LET V = expr</code></td><td data-l="Use">Assigns a value. <code>LET</code> is optional.</td></tr>
-  <tr><td data-l="Statement"><code>IF cond THEN line|stmt</code></td><td data-l="Use">Compares with <code>= &lt;&gt; &lt; &gt; &lt;= &gt;=</code>.</td></tr>
-  <tr><td data-l="Statement"><code>GOTO</code>, <code>GOSUB</code>, <code>RETURN</code></td><td data-l="Use">Jumps and subroutines.</td></tr>
-  <tr><td data-l="Statement"><code>FOR V=a TO b STEP s</code>, <code>NEXT</code></td><td data-l="Use">Loops.</td></tr>
-  <tr><td data-l="Statement"><code>RND(n)</code>, <code>ABS(n)</code></td><td data-l="Use">A random number 0 to n&minus;1, and absolute value.</td></tr>
-  <tr><td data-l="Statement"><code>CLS</code>, <code>BEEP</code>, <code>REM</code>, <code>END</code></td><td data-l="Use">Clear, beep, comment, stop.</td></tr>
-  <tr><td data-l="Statement"><code>NEW LIST RUN SAVE LOAD FILES BYE</code></td><td data-l="Use">Program commands. BYE returns to the Terminal.</td></tr>
-  </tbody></table></div>
-<p>Two programs come on the disk: <code>basic hello.bas</code> and <code>basic guess.bas</code>, a number guessing game.</p>
+</section>
 
-<h2 id="sdk">Writing your own programs</h2>
-<p>The Minux84 SDK lets you write apps in C and put them on a startup disk. You need a Linux computer with the <code>gcc-m68k-linux-gnu</code> cross compiler and Python 3. Unpack the SDK and type <code>make</code>. You get a new disk image with the example apps in <code>/apps</code>.</p>
-<pre>#include &lt;minux84.h&gt;
+<!-- contents -->
+<section class="sheet" aria-label="Contents">
+  <div class="tab">Contents</div>
+  <div class="toc">
+    <div class="lbl">Preface</div>
+    <div><div class="ttl"><a href="#welcome">Welcome!</a></div>
+      <ul><li>What Minux84 is</li><li>What you need</li><li>How to use this book</li></ul></div>
+    <div class="lbl">Chapter 1</div>
+    <div><div class="ttl"><a href="#ch1">Start Up Minux84</a></div>
+      <ul><li>Making a startup disk</li><li>Starting up</li><li>Understanding the Minux84 desktop</li><li>Using the mouse</li><li>Shutting down</li></ul></div>
+    <div class="lbl">Chapter 2</div>
+    <div><div class="ttl"><a href="#ch2">Work in the Terminal</a></div>
+      <ul><li>Typing a command</li><li>Files and folders</li><li>Saving what a command prints</li><li>Commands at a glance</li></ul></div>
+    <div class="lbl">Chapter 3</div>
+    <div><div class="ttl"><a href="#ch3">Program in BASIC</a></div>
+      <ul><li>Running a program</li><li>Writing a program</li><li>Saving your program</li><li>BASIC at a glance</li></ul></div>
+    <div class="lbl">Chapter 4</div>
+    <div><div class="ttl"><a href="#ch4">Write Your Own Programs</a></div>
+      <ul><li>Before you begin</li><li>Building the examples</li><li>Writing a program in C</li><li>What your program can do</li></ul></div>
+    <div class="lbl">Appendix</div>
+    <div><div class="ttl"><a href="#app">If Something Goes Wrong</a></div>
+      <ul><li>Problems and solutions</li><li>Reading the error screen</li><li>Specifications</li></ul></div>
+  </div>
+</section>
 
-int main(const m84_api *os, int argc, char **argv)
+<!-- preface -->
+<section class="sheet" id="welcome" aria-label="Preface">
+  <div class="tab">Preface</div>
+  <div class="row">
+    <div class="head"><h1 class="display">Welcome!</h1></div>
+    <div class="c2">
+      <h2 class="display">What Minux84 is</h2>
+      <p>Minux84 turns a 1984 Macintosh into a small Unix-style computer. You type commands in a Terminal window, keep notes in files and folders, write programs in BASIC, and run programs you build yourself.</p>
+      <p>All of it starts from a single 400K disk and runs in 128K of memory.</p>
+    </div>
+    <div class="c3">
+      <p>This book shows you how to</p>
+      <ul class="sq">
+        <li>make a startup disk and start up</li>
+        <li>use the desktop and the mouse</li>
+        <li>work with commands, files and folders</li>
+        <li>write and save BASIC programs</li>
+        <li>build your own programs in C</li>
+      </ul>
+      <p>If you are</p>
+      <ul class="sq">
+        <li>new to Minux84</li>
+        <li>new to the command line</li>
+        <li>unsure how to do a basic task</li>
+      </ul>
+      <p>then this book is for you.</p>
+    </div>
+  </div>
+  <hr>
+  <div class="row">
+    <div class="head"><h2 class="display">What you need</h2></div>
+    <div class="c2">
+      <ul class="sq">
+        <li>A Macintosh 128K, 512K or Plus</li>
+        <li>One 400K single-sided disk</li>
+      </ul>
+    </div>
+    <div class="c3">
+      <p>Or a Macintosh emulator, such as Infinite Mac, Mini vMac or MAME. An emulator that runs on your own computer needs a Macintosh ROM file, which you must supply yourself.</p>
+    </div>
+  </div>
+  <hr>
+  <div class="row">
+    <div class="head"><h2 class="display">How to use this book</h2></div>
+    <div class="two cols">
+      <p>Chapter&nbsp;1 gets you started; read it first. Chapters 2 to&nbsp;4 can be read in any order. When a step asks you to type something, it is shown like this: <code>ls -l</code>. Press <kbd>Return</kbd> after each command.</p>
+      <p>The Appendix explains what to do if something goes wrong.</p>
+    </div>
+  </div>
+  <div class="folio"><span></span><span></span><span>vii</span></div>
+</section>
+
+<!-- chapter 1 -->
+<section class="sheet" id="ch1" aria-label="Chapter 1">
+  <div class="tab">Chapter 1</div>
+  <div class="row">
+    <div class="head"><h1 class="display">Start Up<br>Minux84</h1></div>
+    <div class="c2">
+      <h2 class="display">Making a startup disk</h2>
+      <p>Download one of these files. Both hold the same disk.</p>
+      <div class="dl">
+        <a href="https://github.com/quelaque/Minux84/raw/claude/modest-goldberg-2zjcpk/dist/minux84-0.2.0-alpha.dsk"><b>minux84-0.2.0-alpha.dsk</b><span>400K disk image, for emulators</span></a>
+        <a href="https://github.com/quelaque/Minux84/raw/claude/modest-goldberg-2zjcpk/dist/minux84-0.2.0-alpha.image"><b>minux84-0.2.0-alpha.image</b><span>DiskCopy 4.2 image, for a real disk</span></a>
+      </div>
+    </div>
+    <div class="c3">
+      <ol class="steps">
+        <li><b>With an emulator: open the disk image.</b>In Infinite Mac or Mini vMac, drag the <code>.dsk</code> file onto the emulator's window. The Macintosh starts up from it.</li>
+        <li><b>With a real Macintosh: write the disk.</b>Write the <code>.image</code> file to a 400K disk with a flux tool such as Greaseweazle or FluxEngine.</li>
+        <li><b>Insert the disk and switch on the Macintosh.</b></li>
+      </ol>
+    </div>
+  </div>
+  <hr>
+  <div class="row">
+    <div class="head"><h2 class="display">Starting up</h2></div>
+    <div class="c2">
+      <p>The disk drive reads for a few seconds and stops. Then the Minux84 computer appears in the middle of the screen, a box reads <i>Welcome to Minux84</i>, and the desktop opens.</p>
+      <p>You can start typing as soon as the desktop opens.</p>
+    </div>
+    <div class="c3">
+      <figure class="shot"><img src="img/splash-crop.png" width="160" height="140" alt="The start-up screen: the Minux84 computer logo on the grey desktop"></figure>
+    </div>
+  </div>
+  <div class="folio"><span>2</span><span>Chapter 1: Start Up Minux84</span><span></span></div>
+</section>
+
+<section class="sheet" aria-label="Chapter 1, the desktop">
+  <div class="row" style="margin-top:0">
+    <div class="head"><h2 class="display">Understanding the Minux84 desktop</h2></div>
+    <div class="two cols">
+      <p>The desktop is what you see on the screen each time you start up. It's your working area.</p>
+      <p>Most of your work happens in the Terminal window, where you type commands. Everything else is reached with the mouse.</p>
+    </div>
+  </div>
+  <div class="callfig" data-w="512" data-h="342">
+    <div class="side l">
+      <div class="lab" data-x="12" data-y="10" data-at="0.03">The <i>menu bar</i>: the Minux84 logo menu, then File, Edit, View and Special.</div>
+      <div class="lab" data-x="30" data-y="160" data-at="0.47">The <i>Terminal window</i> is where you type commands and see their results.</div>
+    </div>
+    <div class="img"><img src="img/desk.png" width="512" height="342" alt="The Minux84 desktop: menu bar, Terminal window showing neofetch, a disk icon and the Trash"></div>
+    <div class="side r">
+      <div class="lab" data-x="500" data-y="10" data-at="0.03">The clock shows the Macintosh's time.</div>
+      <div class="lab" data-x="484" data-y="45" data-at="0.15"><i>Icons</i> stand for things you can use. Click the disk to list it.</div>
+      <div class="lab" data-x="305" data-y="210" data-at="0.62">The <i>pointer</i> follows the mouse.</div>
+      <div class="lab" data-x="484" data-y="308" data-at="0.86">Click the <i>Trash</i> to see what is in <code>/tmp</code>.</div>
+    </div>
+    <svg class="lines" aria-hidden="true"></svg>
+  </div>
+  <ol class="legend"></ol>
+  <hr>
+  <div class="row">
+    <div class="head"><h2 class="display">Using the mouse</h2></div>
+    <div class="c2">
+      <h3 class="display">Point and click</h3>
+      <p>You <i>point</i> by moving the mouse until the tip of the arrow is over something. You <i>click</i> by pressing and quickly releasing the mouse button.</p>
+      <p>Click the Minux84 logo at the left of the menu bar and choose About Minux84. Click OK to close the box.</p>
+      <figure class="shot"><img src="img/about-crop.png" width="272" height="120" alt="The About Minux84 box with its OK button"></figure>
+    </div>
+    <div class="c3">
+      <h3 class="display">Press and choose</h3>
+      <p>To use a menu, <i>press</i>: point to its title and hold the mouse button down. The menu appears. Move down to a command and release the button.</p>
+      <p>Try View, then neofetch.</p>
+      <figure class="shot"><img src="img/menu-crop.png" width="300" height="100" alt="The View menu open with neofetch highlighted"></figure>
+      <p class="cap">Commands shown in grey are not available yet.</p>
+    </div>
+  </div>
+  <div class="folio"><span></span><span>Understanding the Minux84 desktop</span><span>3</span></div>
+</section>
+
+<section class="sheet" aria-label="Chapter 1, dragging and shutting down">
+  <div class="row" style="margin-top:0">
+    <div class="head"><h3 class="display">Drag</h3></div>
+    <div class="c2">
+      <p>You <i>drag</i> by pressing the mouse button and moving the mouse before you release it.</p>
+      <p>Type <code>sketch</code> and press <kbd>Return</kbd>. Drag in the window to draw. Press any key to stop.</p>
+    </div>
+    <div class="c3"><figure class="shot"><img src="img/sketch-crop.png" width="276" height="218" alt="The Sketch program with a line drawn by dragging"></figure></div>
+  </div>
+  <hr>
+  <div class="row">
+    <div class="head"><h2 class="display">Shutting down</h2></div>
+    <div class="c2">
+      <ol class="steps">
+        <li><b>Choose Shut Down from the Special menu.</b>Or type <code>shutdown</code>.</li>
+        <li><b>Switch off the Macintosh.</b>Wait until the box reads <i>You may now switch off your computer.</i></li>
+      </ol>
+    </div>
+    <div class="c3">
+      <p>To start again without switching off, choose Restart from the Special menu or type <code>reboot</code>.</p>
+      <p class="note">Your files are kept in memory. They are gone when you restart or switch off.</p>
+    </div>
+  </div>
+  <div class="folio"><span>4</span><span>Chapter 1: Start Up Minux84</span><span></span></div>
+</section>
+
+<!-- chapter 2 -->
+<section class="sheet" id="ch2" aria-label="Chapter 2">
+  <div class="tab">Chapter 2</div>
+  <div class="row">
+    <div class="head"><h1 class="display">Work in the<br>Terminal</h1></div>
+    <div class="c2">
+      <h2 class="display">Typing a command</h2>
+      <p>The line that ends in <code>$</code> is the <i>prompt</i>. It shows where you are: <code>user@minux84:/home/user$</code> means you are in your home folder.</p>
+      <ol class="steps">
+        <li><b>Type a command.</b>For example <code>ls</code>, which lists the files here.</li>
+        <li><b>Press Return.</b>The result appears below, followed by a new prompt.</li>
+      </ol>
+      <p>Press <kbd>Backspace</kbd> to correct a mistake before you press Return.</p>
+    </div>
+    <div class="c3">
+      <h2 class="display">Files and folders</h2>
+      <p>Your work lives in files, and files live in folders. Folders can hold other folders.</p>
+      <ul class="sq">
+        <li><code>mkdir notes</code> makes a folder</li>
+        <li><code>cd notes</code> goes into it</li>
+        <li><code>cd ..</code> goes back out</li>
+        <li><code>pwd</code> shows where you are</li>
+      </ul>
+      <p>A file holds up to 320 characters, and the disk in memory holds up to 32 files and folders.</p>
+    </div>
+  </div>
+  <hr>
+  <div class="row">
+    <div class="head"><h2 class="display">Saving what a command prints</h2></div>
+    <div class="c2">
+      <p>Add <code>&gt;</code> and a file name to save a command's output in a file instead of showing it. Use <code>&gt;&gt;</code> to add to the end of a file.</p>
+      <pre>echo Buy floppies &gt; notes/todo.txt
+cat notes/todo.txt</pre>
+    </div>
+    <div class="c3"><figure class="shot"><img src="img/files-crop.png" width="416" height="164" alt="The Terminal after making a folder, saving a note in it and reading it back"></figure></div>
+  </div>
+  <div class="folio"><span></span><span>Typing a command</span><span>5</span></div>
+</section>
+
+<section class="sheet" aria-label="Chapter 2, commands">
+  <div class="row" style="margin-top:0">
+    <div class="head"><h2 class="display">Commands at a glance</h2><p>Type <code>help</code> to see this list on the screen.</p></div>
+    <div class="two">
+      <dl class="terms">
+        <dt>ls [-l] [folder]</dt><dd>Lists files; <code>-l</code> shows their sizes</dd>
+        <dt>cd, pwd</dt><dd>Goes to a folder; shows where you are</dd>
+        <dt>cat, head, wc</dt><dd>Shows a file, its first 10 lines, or its line, word and character counts</dd>
+        <dt>echo text</dt><dd>Prints text; with <code>&gt;</code> it writes a file</dd>
+        <dt>touch, mkdir</dt><dd>Makes an empty file or a folder</dd>
+        <dt>rm [-r], rmdir</dt><dd>Removes files; <code>-r</code> removes a folder and what is in it</dd>
+        <dt>cp, mv</dt><dd>Copies a file; moves or renames one</dd>
+        <dt>clear</dt><dd>Clears the Terminal window</dd>
+        <dt>date, uptime</dt><dd>Shows the time and how long the computer has been on</dd>
+        <dt>uname [-a], neofetch</dt><dd>Shows information about the system</dd>
+        <dt>free, df, ps</dt><dd>Shows memory, files in use and running tasks</dd>
+        <dt>history, dmesg</dt><dd>Shows your last 8 commands, or the start-up messages</dd>
+        <dt>basic [file]</dt><dd>Starts BASIC, or runs a BASIC program</dd>
+        <dt>about, help</dt><dd>Shows the About box or the command list</dd>
+        <dt>reboot, shutdown</dt><dd>Restarts or shuts down</dd>
+      </dl>
+      <p style="margin-top:14px">Programs in the <code>/apps</code> folder run when you type their name: <code>hello</code> and <code>sketch</code> come on the disk.</p>
+    </div>
+  </div>
+  <div class="folio"><span>6</span><span>Chapter 2: Work in the Terminal</span><span></span></div>
+</section>
+
+<!-- chapter 3 -->
+<section class="sheet" id="ch3" aria-label="Chapter 3">
+  <div class="tab">Chapter 3</div>
+  <div class="row">
+    <div class="head"><h1 class="display">Program in<br>BASIC</h1></div>
+    <div class="c2">
+      <h2 class="display">Running a program</h2>
+      <p>Two programs come on the disk. Type</p>
+      <pre>basic hello.bas
+basic guess.bas</pre>
+      <p>The second is a number-guessing game. Hold down <kbd>⌘</kbd> and press <kbd>.</kbd> to stop a program at any time.</p>
+    </div>
+    <div class="c3"><figure class="shot"><img src="img/basic-crop.png" width="416" height="194" alt="hello.bas running, then a short program typed into BASIC and run"></figure></div>
+  </div>
+  <hr>
+  <div class="row">
+    <div class="head"><h2 class="display">Writing a program</h2></div>
+    <div class="c2">
+      <ol class="steps">
+        <li><b>Start BASIC.</b>Type <code>basic</code>. The prompt changes to <code>]</code>.</li>
+        <li><b>Type numbered lines.</b>Each line that starts with a number is kept as part of your program.<pre>10 FOR I=1 TO 5
+20 PRINT I;" SQUARED IS ";I*I
+30 NEXT I</pre></li>
+        <li><b>Type RUN.</b>Your program runs. Type <code>LIST</code> to see it again.</li>
+      </ol>
+    </div>
+    <div class="c3">
+      <h2 class="display">Saving your program</h2>
+      <ol class="steps">
+        <li><b>Type SAVE and a name.</b><pre>SAVE "squares.bas"</pre></li>
+        <li><b>Type BYE to leave BASIC.</b>Later, type <code>basic squares.bas</code> to run it, or <code>LOAD</code> it inside BASIC to change it.</li>
+      </ol>
+      <p>Lines without a number run at once: <code>PRINT 7*6</code> prints 42.</p>
+    </div>
+  </div>
+  <div class="folio"><span></span><span>Running a program</span><span>7</span></div>
+</section>
+
+<section class="sheet" aria-label="Chapter 3, BASIC at a glance">
+  <div class="row" style="margin-top:0">
+    <div class="head"><h2 class="display">BASIC at a glance</h2><p>Variables are the letters A to Z. They hold whole numbers.</p></div>
+    <div class="two">
+      <dl class="terms">
+        <dt>PRINT a; "text", b</dt><dd>Prints; <code>;</code> joins, <code>,</code> adds a space, a final <code>;</code> stays on the line</dd>
+        <dt>INPUT "question"; V</dt><dd>Asks for a number and puts it in V</dd>
+        <dt>LET V = 2*X+1</dt><dd>Gives V a value; <code>LET</code> may be left out</dd>
+        <dt>IF X&gt;5 THEN 100</dt><dd>Compares with <code>= &lt;&gt; &lt; &gt; &lt;= &gt;=</code>; THEN takes a line number or a statement</dd>
+        <dt>GOTO, GOSUB, RETURN</dt><dd>Jumps to a line; calls a subroutine and comes back</dd>
+        <dt>FOR I=1 TO 9 STEP 2</dt><dd>Repeats the lines up to <code>NEXT</code></dd>
+        <dt>RND(n), ABS(n)</dt><dd>A random number from 0 to n&minus;1; a number without its sign</dd>
+        <dt>CLS, BEEP, REM, END</dt><dd>Clears the window, flashes the screen, a remark, the end</dd>
+        <dt>NEW, LIST, RUN</dt><dd>Clears, shows, runs the program</dd>
+        <dt>SAVE, LOAD, FILES, BYE</dt><dd>Saves, loads, lists files, leaves BASIC</dd>
+      </dl>
+    </div>
+  </div>
+  <div class="folio"><span>8</span><span>Chapter 3: Program in BASIC</span><span></span></div>
+</section>
+
+<!-- chapter 4 -->
+<section class="sheet" id="ch4" aria-label="Chapter 4">
+  <div class="tab">Chapter 4</div>
+  <div class="row">
+    <div class="head"><h1 class="display">Write Your<br>Own Programs</h1></div>
+    <div class="c2">
+      <h2 class="display">Before you begin</h2>
+      <p>Programs for Minux84 are written in C on another computer and put on a new startup disk with the Minux84 SDK. You need a Linux computer with</p>
+      <ul class="sq">
+        <li>the <code>gcc-m68k-linux-gnu</code> cross compiler</li>
+        <li>Python 3</li>
+      </ul>
+      <div class="dl">
+        <a href="https://github.com/quelaque/Minux84/raw/claude/modest-goldberg-2zjcpk/dist/minux84-sdk-0.2.0-alpha.zip"><b>minux84-sdk-0.2.0-alpha.zip</b><span>Header, libraries, examples and disk tools</span></a>
+      </div>
+    </div>
+    <div class="c3">
+      <h2 class="display">Building the examples</h2>
+      <ol class="steps">
+        <li><b>Unpack the SDK.</b></li>
+        <li><b>Type make in its folder.</b><pre>make</pre>Each <code>.c</code> file in <code>examples</code> becomes a program, and a new disk is written to <code>build/minux84.dsk</code>.</li>
+        <li><b>Start up from the new disk.</b>Type <code>ls /apps</code> to see your programs, and a program's name to run it.</li>
+      </ol>
+      <p>To build your own folder of programs, type <code>make SRC=myapps</code>.</p>
+    </div>
+  </div>
+  <hr>
+  <div class="row">
+    <div class="head"><h2 class="display">Writing a program in C</h2></div>
+    <div class="c2">
+      <pre>#include &lt;minux84.h&gt;
+
+int main(const m84_api *os,
+         int argc, char **argv)
 {
     os-&gt;puts("Hello, Macintosh!\n");
     return 0;
 }</pre>
-<p>Each app gets 16K of memory just below the screen; the system relocates it when it loads. All input and output goes through the <code>os</code> table: Terminal text, keys, mouse, drawing rectangles and text, files, beep and random numbers. The SDK's <code>README.md</code> lists every call, the memory map and the disk layout.</p>
-
-<h2 id="off">Shutting down</h2>
-<p>Choose <b>Shut Down</b> from the Special menu, or type <code>shutdown</code>. When the message <i>You may now switch off your computer</i> appears, it is safe to turn the Macintosh off. Choose <b>Restart</b> or type <code>reboot</code> to start again.</p>
-
-<h2 id="trouble">If something goes wrong</h2>
-<div class="scroll"><table class="stack">
-  <thead><tr><th>What you see</th><th>What to do</th></tr></thead>
-  <tbody>
-  <tr><td data-l="What you see">Black and white stripes at startup</td><td data-l="What to do">The disk could not be read. Write the image again, or try another disk.</td></tr>
-  <tr><td data-l="What you see">A disk with a question mark</td><td data-l="What to do">The Macintosh did not find a startup disk. Check that the disk is a 400K disk and that it went in fully.</td></tr>
-  <tr><td data-l="What you see">A white screen with two lines of numbers</td><td data-l="What to do">Minux84 stopped with an error. Take a photo of the screen and report it: the numbers show where it happened.</td></tr>
-  <tr><td data-l="What you see"><code>command not found</code></td><td data-l="What to do">Check the spelling. Type <code>help</code> for the list.</td></tr>
-  <tr><td data-l="What you see"><code>No space left on device</code></td><td data-l="What to do">Remove files you no longer need with <code>rm</code>.</td></tr>
-  <tr><td data-l="What you see"><code>?SYNTAX ERROR IN 20</code></td><td data-l="What to do">Line 20 of your BASIC program has a mistake. Type <code>LIST</code> to check it.</td></tr>
-  </tbody></table></div>
-
-<footer>Minux84 0.2.0-alpha. Free software; source code at <a href="https://github.com/quelaque/Minux84">github.com/quelaque/Minux84</a>. Macintosh is a trademark of its owner. Minux84 is not affiliated with Apple or with the Linux project.</footer>
+    </div>
+    <div class="c3">
+      <p>There is no C library. Everything your program does goes through <code>os</code>, which Minux84 passes to <code>main</code>.</p>
+      <p>A program can be up to 16K, code and data together. The file name is the command name.</p>
+    </div>
   </div>
-</article>
+  <div class="folio"><span></span><span>Before you begin</span><span>9</span></div>
+</section>
+
+<section class="sheet" aria-label="Chapter 4, what your program can do">
+  <div class="row" style="margin-top:0">
+    <div class="head"><h2 class="display">What your program can do</h2><p>The SDK's README lists every call with its arguments.</p></div>
+    <div class="two">
+      <dl class="terms">
+        <dt>putc, puts, putn</dt><dd>Writes to the Terminal</dd>
+        <dt>getline, getkey, pollkey</dt><dd>Reads a line or a key</dd>
+        <dt>clear</dt><dd>Clears the Terminal window</dd>
+        <dt>fill, invert, frame</dt><dd>Draws rectangles in white, black or grey</dd>
+        <dt>text</dt><dd>Draws text anywhere on the screen</dd>
+        <dt>mouse, button</dt><dd>Where the pointer is; whether the button is down</dd>
+        <dt>ticks, random, beep</dt><dd>A clock in 1/60 s; a random number; a screen flash</dd>
+        <dt>fread, fwrite</dt><dd>Reads and writes files</dd>
+        <dt>screen, redraw</dt><dd>The screen's memory; repaints the desktop</dd>
+      </dl>
+    </div>
+  </div>
+  <div class="folio"><span>10</span><span>Chapter 4: Write Your Own Programs</span><span></span></div>
+</section>
+
+<!-- appendix -->
+<section class="sheet" id="app" aria-label="Appendix">
+  <div class="tab">Appendix</div>
+  <div class="row">
+    <div class="head"><h1 class="display">If Something<br>Goes Wrong</h1></div>
+    <div class="two">
+      <dl class="terms prose">
+        <dt>A disk with a question mark appears</dt><dd>The Macintosh did not find a startup disk. Check that it is a 400K disk and that it went all the way in.</dd>
+        <dt>The screen shows lines of numbers</dt><dd>Minux84 stopped because of an error. Take a picture of the screen and report it; see below.</dd>
+        <dt><code>command not found</code></dt><dd>Check the spelling. Type <code>help</code> for the list.</dd>
+        <dt><code>No space left on device</code></dt><dd>Remove files you no longer need with <code>rm</code>.</dd>
+        <dt><code>?SYNTAX ERROR IN 20</code></dt><dd>Line 20 of your BASIC program has a mistake. Type <code>LIST</code> to check it.</dd>
+      </dl>
+    </div>
+  </div>
+  <hr>
+  <div class="row">
+    <div class="head"><h2 class="display">Reading the error screen</h2><p>Type <code>crashtest</code> to see this screen on purpose.</p></div>
+    <div class="two">
+      <figure class="shot"><img src="img/crash-crop.png" width="512" height="50" alt="The error screen: four lines of hexadecimal numbers" style="width:100%"></figure>
+      <dl class="terms" style="margin-top:14px">
+        <dt>Line 1</dt><dd>The stage, where Minux84 sits in memory, and four ROM pointers. Stage <code>4001</code> to <code>4006</code> is the system starting; <code>E</code> means not enough memory; <code>D000…</code> a disk error.</dd>
+        <dt>Lines 2–3</dt><dd>The processor's registers D0 to D7 and A0 to A5</dd>
+        <dt>Line 4</dt><dd>Register A6, the error number, and what the processor was doing</dd>
+      </dl>
+    </div>
+  </div>
+  <hr>
+  <div class="row">
+    <div class="head"><h2 class="display">Specifications</h2></div>
+    <div class="c2">
+      <dl class="terms">
+        <dt>Computer</dt><dd>Macintosh 128K, 512K, Plus</dd>
+        <dt>Processor</dt><dd>Motorola 68000</dd>
+        <dt>Memory</dt><dd>128K or more</dd>
+      </dl>
+    </div>
+    <div class="c3">
+      <dl class="terms">
+        <dt>Disk</dt><dd>One 400K disk</dd>
+        <dt>Screen</dt><dd>512 × 342, black and white</dd>
+        <dt>System</dt><dd>24K of code, 44K in memory</dd>
+      </dl>
+    </div>
+  </div>
+  <div class="row">
+    <div class="head"></div>
+    <div class="two"><h2 class="display" style="margin-top:20px">Congratulations!</h2><p>You've finished this book. The README and the SDK's README on the source page have the details.</p></div>
+  </div>
+  <div class="folio"><span></span><span>If Something Goes Wrong</span><span>11</span></div>
+</section>
+
+<!-- back -->
+<section class="sheet back" aria-label="How this book was made">
+  <div class="colo">
+    <h2>The Minux84 Publishing System</h2>
+    <p>This book was written and composed in HTML. Every picture of the screen is the real Minux84 disk, started on an emulated 68000 by <code>tools/emutest.py</code> and captured pixel for pixel.</p>
+    <p>Display type is Cormorant Garamond, a condensed Garamond. Text type is EB Garamond. Program listings are set in Courier Prime, a fixed-width font.</p>
+  </div>
+</section>
+
 </div>
+
+<script>
+{
+  /* the logo, drawn from the same bitmap the system uses (docs/logo.txt) */
+  const L32 = ["....########################....", "....#.####################.#....", "....##....................##....", "....##.##################.##....", "....##.##################.##....", "....##.##################.##....", "....##.##..##############.##....", "....##.###..#############.##....", "....##.####..############.##....", "....##.#####..###########.##....", "....##.####..############.##....", "....##.###..#############.##....", "....##.##..##############.##....", "....##.##################.##....", "....##.#########.......##.##....", "....##.#########.......##.##....", "....##.##################.##....", "....##.##################.##....", "....##.##################.##....", "....##.##################.##....", "....##....................##....", "....##....................##....", "....##..###...............##....", "....##..........########..##....", "....##..........########..##....", "....##....................##....", "....##....................##....", "....########################....", "....########################....", "......####################......", "......####################......", "......####################......"];
+  const cv = document.getElementById('coverlogo'), g = cv.getContext('2d');
+  g.fillStyle = '#fff'; g.fillRect(0, 0, 32, 32); g.fillStyle = '#1a1a1a';
+  L32.forEach((r, y) => [...r].forEach((c, x) => { if (c === '#') g.fillRect(x, y, 1, 1); }));
+
+  /* callout leader lines, drawn at the figure's real size */
+  function layout(fig){
+    const img = fig.querySelector('.img img'), svg = fig.querySelector('svg.lines');
+    const W = +fig.dataset.w, H = +fig.dataset.h;
+    const fr = fig.getBoundingClientRect(), ir = img.getBoundingClientRect();
+    if (!ir.width) return;
+    const sx = ir.width / W, sy = ir.height / H;
+    let lines = '';
+    fig.querySelectorAll('.lab').forEach(lab => {
+      const side = lab.parentElement, sr = side.getBoundingClientRect();
+      lab.style.top = (+lab.dataset.at * ir.height + (ir.top - sr.top)) + 'px';
+      const lr = lab.getBoundingClientRect();
+      const left = side.classList.contains('l');
+      const tx = ir.left - fr.left + (+lab.dataset.x) * sx, ty = ir.top - fr.top + (+lab.dataset.y) * sy;
+      const ly = lr.top - fr.top + 9;
+      const lx = left ? lr.right - fr.left + 6 : lr.left - fr.left - 6;
+      /* run outside the picture, then in to the target along its own row */
+      const ex = left ? ir.left - fr.left - 6 : ir.right - fr.left + 6;
+      lines += `<polyline points="${lx},${ly} ${ex},${ly} ${ex},${ty} ${tx},${ty}" fill="none" stroke="#1a1a1a" stroke-width="0.8"/>`;
+      lines += `<circle cx="${tx}" cy="${ty}" r="1.8" fill="#1a1a1a"/>`;
+    });
+    svg.innerHTML = lines;
+  }
+  function markers(fig){
+    const img = fig.querySelector('.img'), W = +fig.dataset.w, H = +fig.dataset.h;
+    const legend = fig.nextElementSibling;
+    [...fig.querySelectorAll('.lab')].forEach((lab, i) => {
+      const m = document.createElement('span'); m.className = 'mk'; m.textContent = i + 1;
+      m.style.left = (lab.dataset.x / W * 100) + '%'; m.style.top = (lab.dataset.y / H * 100) + '%';
+      img.append(m);
+      const li = document.createElement('li'); li.innerHTML = lab.innerHTML; legend.append(li);
+    });
+  }
+  /* 1-bit screens stay sharp at 1:1 or larger; when a column forces them
+     smaller, smooth them instead of dropping whole rows of pixels */
+  const sharp = img => { img.style.imageRendering = img.clientWidth && img.clientWidth < img.naturalWidth ? 'auto' : ''; };
+  document.querySelectorAll('.shot img, .callfig .img img').forEach(img => {
+    const ro = new ResizeObserver(() => sharp(img)); ro.observe(img);
+    img.addEventListener('load', () => sharp(img));
+  });
+  document.querySelectorAll('.callfig').forEach(fig => {
+    markers(fig);
+    const go = () => { if (getComputedStyle(fig.querySelector('svg.lines')).display !== 'none') layout(fig); };
+    const ro = new ResizeObserver(go); ro.observe(fig);
+    fig.querySelector('.img img').addEventListener('load', go);
+    if (document.fonts) document.fonts.ready.then(go);
+  });
+}
+</script>

@@ -18,7 +18,8 @@ trying Mini vMac, MAME or real hardware.
 
 usage: emutest.py disk.dsk out.png [--mem 128|512|4096] [--keys "ls\\n..."]
   keys: text to type; "\\n" is Return. "@x,y>x2,y2;" moves the mouse to x,y,
-  presses the button, drags to x2,y2 and releases."""
+  presses the button, drags to x2,y2 and releases; ending in "^" instead of
+  ";" keeps the button down (to capture an open menu)."""
 import argparse, re, struct, sys
 from unicorn import (Uc, UC_ARCH_M68K, UC_MODE_BIG_ENDIAN, UC_HOOK_INTR, UcError,
                      UC_HOOK_MEM_READ, UC_HOOK_MEM_WRITE)
@@ -31,6 +32,8 @@ ap.add_argument("--keys", default="")
 ap.add_argument("--slices", type=int, default=6000)
 ap.add_argument("--fast", action="store_true", help="skip the odd-address check")
 ap.add_argument("--elf", default="build/kernel.elf", help="kernel ELF, to check the kernel's own mouse position")
+ap.add_argument("--wait", type=int, default=220,
+                help="slices (about 1/60 s each) after start before typing: the start-up screen")
 ap.add_argument("--absmouse", action="store_true",
                 help="move the mouse like Mini vMac / Infinite Mac: write MTemp/RawMouse, no quadrature")
 a = ap.parse_args()
@@ -40,11 +43,12 @@ disk = open(a.disk, "rb").read()
 KMAP = "asdfhgzxc\0vbqweryt123465=97-80]ou[ip\rlj'k;\\,/nm.\t `\b"
 KMAPS = "ASDFHGZXC\0VBQWERYT!@#$^%+(&_*)}OU{IP\rLJ\"K:|<?NM>\t ~\b"
 script = []
-for tok in re.split(r"(@\d+,\d+(?:>\d+,\d+)?;)", a.keys.encode().decode("unicode_escape")):
-    m = re.match(r"@(\d+),(\d+)(?:>(\d+),(\d+))?;", tok)
+for tok in re.split(r"(@\d+,\d+(?:>\d+,\d+)?[;^])", a.keys.encode().decode("unicode_escape")):
+    m = re.match(r"@(\d+),(\d+)(?:>(\d+),(\d+))?([;^])", tok)
     if m:
         x, y = int(m[1]), int(m[2]); x2, y2 = int(m[3] or x), int(m[4] or y)
-        script += [("goto", x, y), ("button", 1), ("goto", x2, y2), ("button", 0)]
+        script += [("goto", x, y), ("button", 1), ("goto", x2, y2)]
+        if m[5] == ";": script.append(("button", 0))      # "^": keep holding (for a screenshot)
         continue
     for ch in tok:
         ch = "\r" if ch == "\n" else ch
@@ -98,7 +102,7 @@ def kbd_command(cmd):
     if cmd == 0x16:   reply = 0x0B                      # Model
     elif cmd in (0x10, 0x14):                           # Inquiry / Instant
         reply = None
-        if script and script[0][0] == "key":
+        if script and script[0][0] == "key" and st["slice"] >= a.wait:
             reply = script.pop(0)[1]
         if reply is None:
             reply = 0x7B                                # nothing to report (after 1/4 s)
@@ -153,7 +157,7 @@ def via_tick():
 # ---- mouse on SCC DCD + VIA port B -------------------------------------------
 def mouse_step():
     """Move one quadrature step toward the script's goto target."""
-    if not script or script[0][0] not in ("goto", "button"): return
+    if not script or script[0][0] not in ("goto", "button") or st["slice"] < a.wait: return
     item = script[0]
     if item[0] == "button":
         if mouse.get("held", 0) < 4: mouse["held"] = mouse.get("held", 0) + 1; return
