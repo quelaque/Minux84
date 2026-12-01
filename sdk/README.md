@@ -1,4 +1,4 @@
-# Linux84 SDK 0.1.0-alpha
+# Linux84 SDK 0.1.1-alpha
 
 Write your own programs for Linux84 in C, build them with GCC, and put them on a
 bootable 400K floppy together with the OS.
@@ -10,10 +10,11 @@ bootable 400K floppy together with the OS.
 | `include/linux84.h` | The system API (`l84_api`) and constants |
 | `lib/crt0.S` | App start-up code (clears `.bss`, calls `main`) |
 | `lib/l84rt.c` | `memcpy`, `memset`, 32-bit multiply/divide for the 68000 |
-| `lib/app.ld` | Linker script: apps live at `0x14000`, max 16 KB |
+| `lib/app.ld` | Linker script: apps are linked at 0, max 16 KB |
+| `tools/reloc.py` | Turns the linked ELF into a relocatable `.l84` app |
 | `examples/hello.c` | Text app: prints, reads a line |
 | `examples/sketch.c` | Graphics app: draw with the mouse |
-| `bin/boot.bin`, `bin/kernel.bin` | Prebuilt Linux84 boot block and kernel |
+| `bin/boot.bin`, `bin/kernel.l84` | Prebuilt Linux84 boot block and kernel |
 | `tools/mkdisk.py` | Builds the floppy image with your apps |
 
 ## Requirements
@@ -74,25 +75,40 @@ int main(const l84_api *os, int argc, char **argv)
 | `redraw()` | Repaint the desktop |
 | `random(n)` | Random number 0..n-1 |
 
-The kernel also stores a pointer to this table at address `0x8004`.
+The table is passed to `main`. The kernel also keeps a pointer to it 4 bytes after its own start.
 
 ## Memory map
 
-| Address | Use |
+Linux84 leaves the ROM's low memory and system heap alone and places itself
+just below the screen buffer, so the same disk runs on 128K, 512K and Plus
+machines. From the top of RAM down:
+
+| Area | Size |
 | --- | --- |
-| `0x7800` | Boot loader (copied from the boot blocks) |
-| `0x8000` – `0x13FFF` | Kernel code, data, RAM filesystem |
-| `0x14000` – `0x17FFF` | Your app |
-| `0x18000` – screen | Stack |
+| Screen buffer | 21.3 KB (ROM) |
+| Gap | 512 bytes |
+| App area | 16 KB |
+| Kernel (code, data, RAM filesystem) | about 48 KB |
+| Boot loader copy | 1 KB |
+| Stack | grows down from here |
+
+Apps and the kernel are linked at address 0 and carry a relocation table
+(`tools/reloc.py`); the loader adds the load address to each entry.
 
 ## Floppy layout
 
+The disk is a valid 400K MFS volume named `Linux84`, so every 68000 Mac ROM
+mounts it before running the boot blocks. One invisible file, `Linux84 System`,
+holds the payload.
+
 | Offset | Content |
 | --- | --- |
-| 0 | Boot blocks (1 KB) |
-| 1 KB | Kernel (up to 63 KB) |
-| 64 KB | App directory (`L84APPS`, 20 entries) |
-| 64.5 KB | App binaries, 512-byte aligned |
+| 0 | Boot blocks (1 KB, `bbVersion` 0x4417 so the ROM runs our code) |
+| 1 KB | MFS volume info and block map |
+| 2 KB | MFS file directory |
+| 8 KB (`0x2000`) | Kernel blob: image, relocations |
+| 72 KB (`0x12000`) | App directory (`L84APPS`, 20 entries) |
+| 72.5 KB | Apps, 512-byte aligned |
 
 Status: alpha. Built and tested with the host harness. Not yet tested on real
 hardware or an emulator.

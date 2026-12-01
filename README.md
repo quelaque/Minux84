@@ -5,18 +5,18 @@ A small Unix-like desktop operating system for the original 1984 Macintosh
 
 ![Linux84 desktop](docs/img/desk.png)
 
-**Version 0.1.0-alpha**. Downloads are on the GitHub Releases page:
+**Version 0.1.1-alpha**. Downloads are on the GitHub Releases page:
 
-* `linux84-0.1.0-alpha.dsk`: raw 400K floppy image (emulators)
-* `linux84-0.1.0-alpha.image`: DiskCopy 4.2 image (writing real floppies)
-* `linux84-sdk-0.1.0-alpha.zip`: SDK for writing your own apps
+* `linux84-0.1.1-alpha.dsk`: raw 400K floppy image (emulators)
+* `linux84-0.1.1-alpha.image`: DiskCopy 4.2 image (writing real floppies)
+* `linux84-sdk-0.1.1-alpha.zip`: SDK for writing your own apps
 
 ## About the name
 
-Linux84 does **not** run the Linux kernel. Linux needs at least 2–4 MB of RAM
-and a 68020/68030 with an MMU. The 1984 Macintosh has 128 KB and a 68000.
-Linux84 is its own 22 KB kernel that brings the Linux look and command set
-to that machine.
+Linux84 does **not** run the Linux kernel. Mainline Linux can run on a 68000
+without an MMU, but it needs about 4 MB of RAM: [Nugget Linux](https://github.com/ActionRetro/nugget-linux)
+does this on a 4 MB Macintosh Plus. The 1984 Macintosh has 128 KB. Linux84 is
+its own 22 KB kernel that brings the Linux look and command set to that machine.
 
 ## Features
 
@@ -51,15 +51,47 @@ shell and BASIC in your terminal.
 
 ## Run
 
-* **Emulator:** open `linux84-0.1.0-alpha.dsk` in a 68000 Macintosh emulator
+* **Emulator:** open `linux84-0.1.1-alpha.dsk` in a 68000 Macintosh emulator
   such as Mini vMac. You need your own Macintosh ROM file.
-* **Real Macintosh:** write `linux84-0.1.0-alpha.image` to a 400K floppy with
+* **Real Macintosh:** write `linux84-0.1.1-alpha.image` to a 400K floppy with
   a flux tool (Greaseweazle, FluxEngine) and start the Mac with it inserted.
+
+## How it boots
+
+1. The disk is a valid 400K MFS volume, so the ROM mounts it.
+2. `bbVersion` in the boot blocks is `0x4417`. The `0x44` tells the ROM to run
+   our boot code instead of looking for a System file.
+3. The boot code places the kernel just below the screen buffer. This keeps it
+   clear of the ROM's low memory and system heap on 128K, 512K and Plus machines.
+   It reads the kernel with the ROM floppy driver and relocates it.
+4. The kernel keeps using the ROM's event queue (keyboard, mouse) and floppy driver.
+
+The boot method follows [Nugget Linux](https://github.com/ActionRetro/nugget-linux),
+which is known to boot on a real Mac Plus.
+
+## Testing
+
+```bash
+make host
+```
+```bash
+python3 tools/emutest.py build/linux84.dsk shot.png --mem 128 --keys 'ls\nhello\nAda\n'
+```
+
+`make host` builds a test harness that runs the shell and BASIC in your terminal.
+`tools/emutest.py` boots the real disk image on an emulated 68000 (Unicorn,
+`pip install unicorn pillow`). A small fake ROM provides the low-memory
+globals, `_Read`, `_GetOSEvent` and `_SysBeep`. The script types the given keys
+and saves the screen. It checks 128K, 512K and 4 MB layouts and confirms the
+ROM's system heap is never overwritten.
 
 ## Status
 
-Alpha. The shell and BASIC are tested with the host harness. The floppy boot,
-the ROM keyboard/mouse events and app loading have not been tested on real
-hardware or an emulator yet.
+Alpha. Tested with the host harness and the 68000 emulation above: boot blocks,
+relocation, desktop, shell, BASIC and SDK apps all run. Not yet tested on a real
+Macintosh or in a full emulator such as Mini vMac or MAME. The 0.1.0-alpha disk
+from the first upload did not boot, for three reasons: the boot code was not
+marked executable, the disk had no volume for the ROM to mount, and the boot
+code had a bad address. 0.1.1-alpha fixes all three.
 
 See [docs/manual.html](docs/manual.html) for the user's guide.

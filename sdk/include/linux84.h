@@ -1,6 +1,7 @@
-/* linux84.h - Linux84 SDK public API (version 1, 0.1.0-alpha)
+/* linux84.h - Linux84 SDK public API (version 1, 0.1.1-alpha)
  *
- * A Linux84 app is a flat 68000 binary loaded at L84_APP_BASE and called as
+ * A Linux84 app is a relocatable 68000 binary (.l84, made by tools/reloc.py).
+ * The kernel loads it into a 16 KB area below the screen, relocates it and calls
  *     int main(const l84_api *os, int argc, char **argv);
  * Everything the app can do with the system goes through the `os` table.  */
 #ifndef LINUX84_H
@@ -8,7 +9,6 @@
 
 #define L84_MAGIC        0x4C383441UL   /* 'L84A' */
 #define L84_API_VERSION  1
-#define L84_APP_BASE     0x14000UL      /* load address of apps            */
 #define L84_APP_MAX      0x4000UL       /* 16 KB max (code + data + bss)   */
 
 #define L84_SCREEN_W     512

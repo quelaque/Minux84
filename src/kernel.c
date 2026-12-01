@@ -1,4 +1,4 @@
-/* Linux84 0.1.0-alpha - a tiny Unix-like desktop OS for the 1984 Macintosh
+/* Linux84 0.1.1-alpha - a tiny Unix-like desktop OS for the 1984 Macintosh
  * (MC68000, 128K RAM, 400K floppy). Bare metal; uses only the Mac ROM event
  * queue and floppy driver. Build with -DHOST for a terminal test harness. */
 #ifdef HOST
@@ -22,6 +22,7 @@ static void host_shot(void){ const char*p=getenv("L84SHOT"); if(!p)return; FILE*
 #define TIMEG ((u32)time(0)+2082844800u)
 #define MEMTOP (131072u)
 #define BOOTDRV 1
+static const u32 l84_appdir_off=0x12000;
 #else
 void *memcpy(void*,const void*,unsigned long); void *memset(void*,int,unsigned long);
 #define SCRBASE (*(u8**)0x824)
@@ -31,11 +32,14 @@ void *memcpy(void*,const void*,unsigned long); void *memset(void*,int,unsigned l
 #define TIMEG   (*(volatile u32*)0x20C)
 #define MEMTOP  (*(volatile u32*)0x108)
 #define BOOTDRV (*(volatile short*)0x210)
-extern char __bss_end[];
+extern char __bss_end[], _start[];
+extern const u32 l84_appdir_off;
 #endif
 #define W 512
 #define H 342
-#define APPDIR_OFF 65536u
+#define APPDIR_OFF l84_appdir_off
+/* apps run in the 16K just below the screen (see src/boot.S) */
+#define APPBASE ((u32)SCRBASE - 0x200 - L84_APP_MAX)
 
 static int slen(const char*s){int n=0;while(s[n])n++;return n;}
 static int scmp(const char*a,const char*b){while(*a&&*a==*b){a++;b++;}return (u8)*a-(u8)*b;}
@@ -178,10 +182,10 @@ static void fs_init(void){
   fs_write(fs_new(bin,"sh",0),"builtin\n"); fs_write(fs_new(bin,"basic",0),"builtin\n");
   fs_new(dev,"null",0); fs_new(dev,"fd0",0);
   fs_write(fs_new(etc,"hostname",0),"linux84\n");
-  fs_write(fs_new(etc,"os-release",0),"NAME=\"Linux84\"\nVERSION=\"0.1.0-alpha\"\nID=linux84\nARCH=m68000\n");
+  fs_write(fs_new(etc,"os-release",0),"NAME=\"Linux84\"\nVERSION=\"0.1.1-alpha\"\nID=linux84\nARCH=m68000\n");
   fs_write(fs_new(etc,"motd",0),"Welcome to Linux84! Type 'help'.\n");
   int u=fs_new(home,"user",1); cwd=u;
-  fs_write(fs_new(u,"readme.txt",0),"Linux84 0.1.0-alpha\nA tiny Unix-like desktop OS for the\n1984 Macintosh. Try: ls, neofetch,\nbasic hello.bas, ls /apps, hello\n");
+  fs_write(fs_new(u,"readme.txt",0),"Linux84 0.1.1-alpha\nA tiny Unix-like desktop OS for the\n1984 Macintosh. Try: ls, neofetch,\nbasic hello.bas, ls /apps, hello\n");
   fs_write(fs_new(u,"hello.bas",0),"10 PRINT \"HELLO FROM LINUX84 BASIC!\"\n20 FOR I=1 TO 5\n30 PRINT I;\" SQUARED IS \";I*I\n40 NEXT I\n50 END\n");
   fs_write(fs_new(u,"guess.bas",0),"10 N=RND(100)+1\n20 T=0\n30 PRINT \"GUESS MY NUMBER (1-100)\"\n40 INPUT G\n50 T=T+1\n60 IF G<N THEN PRINT \"HIGHER\"\n70 IF G>N THEN PRINT \"LOWER\"\n80 IF G<>N THEN GOTO 40\n90 PRINT \"CORRECT IN \";T;\" TRIES\"\n");
 }
@@ -213,7 +217,8 @@ static void a_putc(char c){mhide();kputc(c);}
 static void a_puts(const char*s){mhide();kputs(s);}
 static void a_putn(int n){mhide();kputi(n);}
 static int  a_getline(char*b,int m){return readline(b,m);}
-static int  a_pollkey(void){Event e; while(get_event(&e)) if(e.what==3||e.what==5) return e.message&0xFF; return -1;}
+static int next_event(Event*e);
+static int  a_pollkey(void){Event e; while(next_event(&e)) if(e.what==3||e.what==5) return e.message&0xFF; return -1;}
 static int  a_getkey(void){int c; while((c=a_pollkey())<0) idle(); return c;}
 static void a_clear(void){mhide();tclear();}
 static void a_fill(int x0,int y0,int x1,int y1,int p){mhide();rect(x0,y0,x1,y1,pats[p&3]);}
@@ -237,14 +242,19 @@ static int ac; static char *av[10];
 static int run_app(const char*name){
   int i; for(i=0;i<napps;i++) if(!sicmp(apps[i].name,name)) break;
   if(i==napps) return 0;
-  if(apps[i].size>L84_APP_MAX){ kputs(name); kputs(": app too large\n"); return 1; }
+  if(apps[i].size>L84_APP_MAX||apps[i].size<12){ kputs(name); kputs(": bad app size\n"); return 1; }
 #ifdef HOST
   kputs("[host] would run app "); kputs(apps[i].name); kputc('\n');
 #else
   mhide(); tcursor(0);
-  if(disk_read(apps[i].off,apps[i].size,(void*)L84_APP_BASE)){ kputs(name); kputs(": I/O error on fd0\n"); return 1; }
+  u8 *base=(u8*)APPBASE;
+  if(disk_read(apps[i].off,apps[i].size,base)){ kputs(name); kputs(": I/O error on fd0\n"); return 1; }
+  /* trailer: nrel, imglen, memsize; reloc offsets follow the image */
+  const u8 *t=base+apps[i].size-12; u32 nrel=be32(t), img=be32(t+4), mem=be32(t+8), r;
+  if(mem>L84_APP_MAX||img+4*nrel+12>apps[i].size){ kputs(name); kputs(": not a Linux84 app\n"); return 1; }
+  for(r=0;r<nrel;r++){ u32 off=be32(base+img+4*r); *(u32*)(base+off)+=(u32)base; }
   typedef int (*entry_t)(const struct l84_api*,int,char**);
-  ((entry_t)L84_APP_BASE)(&l84_api_table,ac,av);
+  ((entry_t)base)(&l84_api_table,ac,av);
 #endif
   return 1;
 }
@@ -315,12 +325,20 @@ static int bstmt(void){
 }
 static const char *berrs[7]={"SYNTAX ERROR","SYNTAX ERROR","DIVISION BY ZERO","UNDEFINED LINE","ILLEGAL DIRECT","RETURN WITHOUT GOSUB","NEXT WITHOUT FOR"};
 static void berror(void){ kputc('?'); kputs(berrs[berr>0&&berr<7?berr:0]); if(brun&&bpc<nprog){kputs(" IN ");kputi(prog[bpc].num);} kputc('\n'); }
+static char tahead[32]; static int tah, tat;   /* keys typed while a program runs */
 static int bbreak(void){
 #ifdef HOST
   return 0;
 #else
-  Event e; while(get_event(&e)) if(e.what==3&&(e.mods&0x100)&&(e.message&0xFF)=='.') return 1; return 0;
+  Event e; while(get_event(&e)) if(e.what==3||e.what==5){
+    if((e.mods&0x100)&&(e.message&0xFF)=='.') return 1;
+    if(((tat+1)&31)!=tah){ tahead[tat]=e.message&0xFF; tat=(tat+1)&31; } }
+  return 0;
 #endif
+}
+static int next_event(Event*e){
+  if(tah!=tat){ e->what=3; e->message=(u8)tahead[tah]; e->mods=0; tah=(tah+1)&31; return 1; }
+  return get_event(e);
 }
 static void brun_prog(void){
   memset(vars,0,sizeof vars); gsp=fsp=0; bpc=0; brun=1; seed^=TICKS|1;
@@ -363,14 +381,14 @@ static void basic(void){
 
 /* ---------------- shell ---------------- */
 static const char *bootmsg[]={
-  "Linux84 version 0.1.0-alpha (m68k-gcc) #1",
+  "Linux84 version 0.1.1-alpha (m68k-gcc) #1",
   "CPU: Motorola MC68000 @ 7.83 MHz, no MMU",
   "Machine: Apple Macintosh (128K/512K/Plus)",
   "Console: 512x342 1bpp framebuffer",
   "fd0: 400K GCR floppy via ROM .Sony driver",
   "VFS: mounted root (ramfs) on /",
   "via6522: keyboard and mouse online",
-  "sdk: app loader at 0x14000, API v1",
+  "sdk: relocating app loader, API v1",
   "init: starting desktop84 and ksh84",0};
 static void err(const char*c,const char*a,const char*m){kputs(c);kputs(": ");if(a){kputs(a);kputs(": ");}kputs(m);kputc('\n');}
 static void date_print(void){
@@ -395,7 +413,7 @@ static void do_ls(int lng,const char*p){
 static void rm_rec(int n){int i;for(i=1;i<NN;i++)if(fs[i].used&&fs[i].parent==n)rm_rec(i);fs[n].used=0;}
 static void neofetch(void){
   static const char *logo[]={"    .--.   ","   |o_o |  ","   |:_/ |  ","  //   \\ \\ "," (|     | )","/'\\_   _/`\\","\\___)=(___/","           "};
-  static const char *k[]={"user@linux84","------------","OS: Linux84 0.1.0-alpha","Host: Macintosh 128K/512K","CPU: MC68000 7.83 MHz","Display: 512x342 1-bit","Shell: ksh84 + BASIC",0};
+  static const char *k[]={"user@linux84","------------","OS: Linux84 0.1.1-alpha","Host: Macintosh 128K/512K","CPU: MC68000 7.83 MHz","Display: 512x342 1-bit","Shell: ksh84 + BASIC",0};
   int i; for(i=0;i<8;i++){ kputs(logo[i]); kputc(' '); if(k[i])kputs(k[i]); else { kputs("Memory: "); kputn(MEMTOP/1024); kputs("K"); } kputc('\n'); }
 }
 static void reboot(void){
@@ -453,7 +471,7 @@ static void exec(char*line){
     else { if(fs[s].dir){err("cp",av[1],"Is a directory");return;} int n2=fs_new(d,nm,0); if(n2<0){err("cp",0,"No space left on device");return;}
       memcpy(fs[n2].data,fs[s].data,fs[s].size); fs[n2].size=fs[s].size; } }
   else if(!scmp(c,"clear")) { if(outfile<0) tclear(); }
-  else if(!scmp(c,"uname")){ kputs(ac>1&&!scmp(av[1],"-a")?"Linux84 linux84 0.1.0-alpha #1 m68000 Macintosh\n":"Linux84\n"); }
+  else if(!scmp(c,"uname")){ kputs(ac>1&&!scmp(av[1],"-a")?"Linux84 linux84 0.1.1-alpha #1 m68000 Macintosh\n":"Linux84\n"); }
   else if(!scmp(c,"whoami")) kputs("user\n");
   else if(!scmp(c,"hostname")) kputs("linux84\n");
   else if(!scmp(c,"date")) date_print();
@@ -462,7 +480,7 @@ static void exec(char*line){
 #ifdef HOST
     u32 used=48;
 #else
-    u32 used=((u32)__bss_end)/1024;
+    u32 used=((u32)__bss_end-(u32)_start)/1024+16+22; /* kernel + app area + screen */
 #endif
     kputs("        total     used     free\nMem:    ");kputn(tot);kputs("K     ");kputn(used);kputs("K      ");kputn(tot-used);kputs("K\n"); }
   else if(!scmp(c,"df")){ int n=0; for(i=0;i<NN;i++)n+=fs[i].used;
@@ -542,7 +560,7 @@ static void about(void){
   int bx=16,y=96,bw=32,h=104; save_rect(bx-1,y-1,bw+2,h+3);
   rect(bx*8,y,(bx+bw)*8,y+h,P_WHITE); frame(bx*8,y,(bx+bw)*8,y+h); frame(bx*8+3,y+3,(bx+bw)*8-3,y+h-3); frame(bx*8+4,y+4,(bx+bw)*8-4,y+h-4);
   int r; for(r=0;r<12;r++){ scr[((y+12+r)<<6)+bx+2]=penguin[r]>>8; scr[((y+12+r)<<6)+bx+3]=penguin[r]&0xFF; }
-  dstr(bx+6,y+14,"Linux84  0.1.0-alpha",0);
+  dstr(bx+6,y+14,"Linux84  0.1.1-alpha",0);
   dstr(bx+2,y+32,"A tiny Unix-like desktop OS",0);
   dstr(bx+2,y+42,"for the 1984 Macintosh.",0);
   dstr(bx+2,y+52,"68000 / 128K RAM / 400K disk",0);
@@ -610,7 +628,7 @@ static int readline(char*buf,int max){
   for(;;){
     idle();
     if(inject){ const char*s=inject; inject=0; mhide(); while(n){kputc('\b');n--;} scpy(buf,s,max); kputs(buf); kputc('\n'); return 1; }
-    if(!get_event(&e)) continue;
+    if(!next_event(&e)) continue;
     if(e.what==1){ click(e.h,e.v); continue; }
     if(e.what==3||e.what==5){ char ch=e.message&0xFF; mhide();
       if(ch=='\r'||ch==3){ kputc('\n'); buf[n]=0; return 1; }
@@ -630,7 +648,7 @@ static void splash(void){
   rect(0,0,W,H,P_GRAY); corners(); happy(240,150); delay(60);
   rect(0,0,W,H,P_GRAY); corners();
   rect(160,140,352,188,P_WHITE); frame(160,140,352,188); frame(163,143,349,185);
-  dctr(154,"Welcome to Linux84"); dctr(168,"0.1.0-alpha"); delay(90);
+  dctr(154,"Welcome to Linux84"); dctr(168,"0.1.1-alpha"); delay(90);
 }
 static char line[64];
 int main(void){
@@ -642,6 +660,6 @@ int main(void){
   { Event e; while(get_event(&e)); }
 #endif
   splash(); fs_init(); apps_init(); draw_desktop();
-  kputs("Linux84 0.1.0-alpha  tty1\nWelcome! Type 'help' for a list of commands.\n\n");
+  kputs("Linux84 0.1.1-alpha  tty1\nWelcome! Type 'help' for a list of commands.\n\n");
   for(;;){ prompt(); readline(line,64); exec(line); }
 }
