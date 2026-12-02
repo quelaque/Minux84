@@ -19,7 +19,8 @@ trying Mini vMac, MAME or real hardware.
 usage: emutest.py disk.dsk out.png [--mem 128|512|4096] [--keys "ls\\n..."]
   keys: text to type; "\\n" is Return. "@x,y>x2,y2;" moves the mouse to x,y,
   presses the button, drags to x2,y2 and releases; ending in "^" instead of
-  ";" keeps the button down (to capture an open menu)."""
+  ";" keeps the button down (to capture an open menu); "@x,y." just moves.
+  "\u2318x" types x with the Command key held."""
 import argparse, re, struct, sys
 from unicorn import (Uc, UC_ARCH_M68K, UC_MODE_BIG_ENDIAN, UC_HOOK_INTR, UcError,
                      UC_HOOK_MEM_READ, UC_HOOK_MEM_WRITE)
@@ -34,6 +35,7 @@ ap.add_argument("--fast", action="store_true", help="skip the odd-address check"
 ap.add_argument("--elf", default="build/kernel.elf", help="kernel ELF, to check the kernel's own mouse position")
 ap.add_argument("--wait", type=int, default=220,
                 help="slices (about 1/60 s each) after start before typing: the start-up screen")
+ap.add_argument("--dump", default="", help="kernel symbols to print at the end, e.g. nwz,wz:8")
 ap.add_argument("--absmouse", action="store_true",
                 help="move the mouse like Mini vMac / Infinite Mac: write MTemp/RawMouse, no quadrature")
 a = ap.parse_args()
@@ -43,15 +45,23 @@ disk = open(a.disk, "rb").read()
 KMAP = "asdfhgzxc\0vbqweryt123465=97-80]ou[ip\rlj'k;\\,/nm.\t `\b"
 KMAPS = "ASDFHGZXC\0VBQWERYT!@#$^%+(&_*)}OU{IP\rLJ\"K:|<?NM>\t ~\b"
 script = []
-for tok in re.split(r"(@\d+,\d+(?:>\d+,\d+)?[;^])", a.keys.encode().decode("unicode_escape")):
-    m = re.match(r"@(\d+),(\d+)(?:>(\d+),(\d+))?([;^])", tok)
+for tok in re.split(r"(@\d+,\d+(?:>\d+,\d+)?[;^.])", a.keys.encode("latin-1", "backslashreplace").decode("unicode_escape")):
+    m = re.match(r"@(\d+),(\d+)(?:>(\d+),(\d+))?([;^.])", tok)
+    if m and m[5] == ".":                                   # "@x,y." only moves the mouse
+        script.append(("goto", int(m[1]), int(m[2]))); continue
     if m:
         x, y = int(m[1]), int(m[2]); x2, y2 = int(m[3] or x), int(m[4] or y)
         script += [("goto", x, y), ("button", 1), ("goto", x2, y2)]
         if m[5] == ";": script.append(("button", 0))      # "^": keep holding (for a screenshot)
         continue
+    cmd = False
     for ch in tok:
+        if ch == "\u2318": cmd = True; continue          # "⌘x": x with the Command key held
         ch = "\r" if ch == "\n" else ch
+        if cmd:
+            code = KMAP.index(ch.lower())
+            script += [("key", 0x37 << 1 | 1), ("key", code << 1 | 1), ("key", code << 1 | 0x81), ("key", 0x37 << 1 | 0x81)]
+            cmd = False; continue
         if ch in KMAP:
             code = KMAP.index(ch); script += [("key", code << 1 | 1), ("key", code << 1 | 0x81)]
         elif ch in KMAPS:
@@ -81,7 +91,7 @@ RESERVED = 0x800                                     # ROM-owned memory above Bu
 BUFPTR = SCREEN - RESERVED
 mu.mem_write(BUFPTR, b"\x5A" * RESERVED); w32(0x10C, BUFPTR)
 ROMSTACK = BUFPTR - 0x100                            # the ROM's stack when it calls us
-mu.mem_write(BUFPTR - 0x2000, b"\x3C" * (0x2000 - 0x100))
+mu.mem_write(BUFPTR - 0x200, b"\x3C" * (0x200 - 0x100))   # its frame that calls our boot code
 bootbuf = 0x200000 if RAM >= 0x400000 else 0x4000
 mu.mem_write(bootbuf, disk[:1024])
 assert disk[:2] == b"LK" and disk[6] == 0x44, "boot blocks not executable"
@@ -258,6 +268,15 @@ mu.mmio_map(0x9FF000, 0x1000, scc_read, None, lambda *x: None, None)
 mu.mmio_map(0xBFF000, 0x1000, lambda *x: 0, None, scc_write, None)
 mu.mmio_map(0xDFE000, 0x2000, iwm_read, None, lambda *x: None, None)
 
+# Slices end at the start of a basic block. Stopping after a fixed count of
+# instructions can land between a compare and its branch, and Unicorn's m68k
+# then resumes with stale condition codes (a loop exits early).
+BUDGET = {"left": 0}
+def block(uc, addr, size, _):
+    BUDGET["left"] -= max(1, size // 3)
+    if BUDGET["left"] <= 0: uc.emu_stop()
+from unicorn import UC_HOOK_BLOCK
+mu.hook_add(UC_HOOK_BLOCK, block)
 mu.reg_write(UC_M68K_REG_A7, ROMSTACK)
 mu.reg_write(UC_M68K_REG_SR, 0x2000)
 pc = bootbuf + 2
@@ -265,9 +284,10 @@ for i in range(a.slices):
     st["slice"] = i
     via_tick()
     try:
-        mu.emu_start(pc, 0xFFFFFFFF, count=20000)
+        BUDGET["left"] = 20000
+        mu.emu_start(pc, 0xFFFFFFFF)
     except UcError as e:
-        st["stop"] = "CPU error %s at 0x%x" % (e, mu.reg_read(UC_M68K_REG_PC)); break
+        st["stop"] = "CPU error %s at 0x%x" % (e, mu.reg_read(UC_M68K_REG_PC)); pc = mu.reg_read(UC_M68K_REG_PC); break
     pc = mu.reg_read(UC_M68K_REG_PC)
     if not st["takeover"] and mu.reg_read(UC_M68K_REG_SR) & 0x0700 == 0x0700 and via["ier"] == 0:
         st["takeover"] = True
@@ -309,7 +329,7 @@ ours = lambda ad: 0x1400 <= ad < 0x1404 or bootbuf <= ad < bootbuf + 1024   # wr
 changed = [0x1000 + i for i, v in enumerate(heap) if v != 0xA5 and not ours(0x1000 + i)]
 checks = {
     "system heap untouched": not changed,
-    "ROM stack below BufPtr untouched": bytes(mu.mem_read(BUFPTR - 0x2000, 0x1F00)).count(0x3C) == 0x1F00,
+    "ROM stack below BufPtr untouched": bytes(mu.mem_read(BUFPTR - 0x200, 0x100)).count(0x3C) == 0x100,
     "ROM memory above BufPtr untouched": bytes(mu.mem_read(BUFPTR, RESERVED)).count(0x5A) == RESERVED,
     "kernel took over (SR 2700, VIA IER off)": st["takeover"],
     "floppy motor switched off": st["motoroff"],
@@ -318,6 +338,23 @@ checks = {
 }
 for k, v in checks.items():
     print(("ok   " if v else "FAIL ") + k)
+try:
+    bb = disk[:1024]; i = bb.find(struct.pack(">I", 0x12000)); alen, = struct.unpack_from(">I", bb, i + 4)
+    kbase = r32(0x10C) + alen + 1024
+    if st["stop"] and st["stop"] != "idle" and kbase <= pc < kbase + 0x10000:
+        best = max(((v, n) for n, v in elf_symbols(a.elf).items() if v <= pc - kbase and not n.startswith(".")), default=None)
+        if best: print("pc is in %s+0x%x (kernel offset 0x%x)" % (best[1], pc - kbase - best[0], pc - kbase))
+except Exception as e:
+    pass
+try:
+    if a.dump:
+        syms = elf_symbols(a.elf)
+        for spec in a.dump.split(","):
+            n, _, cnt = spec.partition(":"); cnt = int(cnt or 1)
+            print("  %s = %s" % (n, [hex(r32(kbase + syms[n] + 4 * k)) for k in range(cnt)]))
+        print("  kbase 0x%x, lea __bss_start -> 0x%x, lea __bss_end -> 0x%x" % (kbase, r32(kbase + 0xe), r32(kbase + 0x14)))
+except Exception as e:
+    print("(dump failed: %s)" % e)
 print("RAM %dK  stop: %s  pc 0x%x  reads %d  keyboard commands %d  exceptions %d"
       % (a.mem, st["stop"], pc, st["reads"], st["kbd_cmds"], st["exceptions"]))
 sys.exit(0 if st["stop"] == "idle" and all(checks.values()) else 1)

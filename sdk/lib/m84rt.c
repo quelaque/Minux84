@@ -8,3 +8,5 @@ unsigned int __udivsi3(unsigned int n,unsigned int d){unsigned int q=0,r=0;int i
 unsigned int __umodsi3(unsigned int n,unsigned int d){return n-__mulsi3(__udivsi3(n,d),d);}
 int __divsi3(int a,int b){int neg=0;if(a<0){a=-a;neg^=1;}if(b<0){b=-b;neg^=1;}int q=(int)__udivsi3(a,b);return neg?-q:q;}
 int __modsi3(int a,int b){return a-(int)__mulsi3(__divsi3(a,b),b);}
+void *memmove(void *d, const void *s, unsigned long n){unsigned char*a=d;const unsigned char*b=s;
+  if(a<b){while(n--)*a++=*b++;} else {a+=n;b+=n;while(n--)*--a=*--b;} return d;}

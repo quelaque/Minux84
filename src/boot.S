@@ -5,13 +5,13 @@
  * Following the Mac convention, everything goes just below BufPtr (the top
  * of memory the ROM has not reserved), above the ROM's system heap:
  *
- *   [stack][app section][loader 1K][kernel + relocs + bss][16K app area][8K] BufPtr
+ *   [stack][app section][loader 1K][kernel + relocs + bss][16K app area][512] BufPtr
  *
  * The app section (app directory + apps) is read too, so after start-up the
  * kernel never needs the ROM again: it masks interrupts and drives the
  * hardware itself.
  *
- * The 8K below BufPtr is left alone: the ROM's own stack is there at boot.
+ * The 512 bytes below BufPtr are left alone: the ROM stack frame that called us.
  *
  * BufPtr is then lowered to the loader, so nothing else claims that memory.
  * The loader installs handlers for the CPU error vectors: instead of a Sad Mac
@@ -55,7 +55,7 @@ entry:
         movea.l 0x10C,%a2               /* BufPtr: top of free memory         */
         move.l  %a2,%d7
         andi.w  #0xFF00,%d7
-        subi.l  #0x6000,%d7             /* d7 = app area (16K), 8K kept free  */
+        subi.l  #0x4200,%d7             /* d7 = app area (16K), 512 bytes free */
         movea.l %d7,%a2
         suba.l  kmem(%pc),%a2           /* minus kernel memory                */
         move.l  %a2,%d0
@@ -95,7 +95,7 @@ stage2:
         bsr     setstage
         movea.l 0x2A6,%a0               /* SysZone; bkLim = end of sys heap   */
         move.l  (%a0),%d0
-        addi.l  #0x2000,%d0             /* keep 8K of stack above it          */
+        addi.l  #0x0C00,%d0             /* keep 3K of stack above it          */
         cmp.l   %a4,%d0
         bls.s   memok
         moveq   #0x0E,%d0               /* stage E: not enough memory         */
@@ -192,7 +192,8 @@ panic:  ori.w   #0x0700,%sr
         bsr.s   p8
         move.l  0x2A6,%d0               /* SysZone                            */
         bsr.s   p8
-        move.l  0x2AA,%d0               /* ApplZone                           */
+        movea.l 0x2A6,%a0               /* end of the system heap (bkLim)     */
+        move.l  (%a0),%d0
         bsr.s   p8
         move.l  0x134,%d0               /* SonyVars                           */
         bsr.s   p8

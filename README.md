@@ -5,11 +5,11 @@ A small Unix-like desktop operating system for the original 1984 Macintosh
 
 ![Minux84 desktop](docs/img/desk.png)
 
-**Version 0.2.0-alpha**. Download from the [`dist/`](dist) folder:
+**Version 0.3.0-alpha**. Download from the [`dist/`](dist) folder:
 
-* [`minux84-0.2.0-alpha.dsk`](dist/minux84-0.2.0-alpha.dsk): raw 400K floppy image (emulators)
-* [`minux84-0.2.0-alpha.image`](dist/minux84-0.2.0-alpha.image): DiskCopy 4.2 image (writing real floppies)
-* [`minux84-sdk-0.2.0-alpha.zip`](dist/minux84-sdk-0.2.0-alpha.zip): SDK for writing your own apps
+* [`minux84-0.3.0-alpha.dsk`](dist/minux84-0.3.0-alpha.dsk): raw 400K floppy image (emulators)
+* [`minux84-0.3.0-alpha.image`](dist/minux84-0.3.0-alpha.image): DiskCopy 4.2 image (writing real floppies)
+* [`minux84-sdk-0.3.0-alpha.zip`](dist/minux84-sdk-0.3.0-alpha.zip): SDK for writing your own apps
 * [`SHA256SUMS`](dist/SHA256SUMS)
 
 ## About the name
@@ -26,8 +26,18 @@ its own 24 KB kernel that brings a Unix look and command set to that machine.
   through the ROM floppy driver.
 * The Minux84 logo: a compact computer with a `>_` prompt on its screen
   (`docs/logo.txt`, `src/logo.h`), in the menu bar, the start-up screen and About.
-* Classic desktop: menu bar (File, Edit, View, Special), pull-down menus, clock,
-  disk and Trash icons, a Terminal window, mouse pointer, About box.
+* **A System 1 style desktop**:
+  * overlapping windows you drag by the title bar and close with the close box;
+    the active one has the striped title bar
+  * a **Finder**: double-click the disk to see folders as icons (or by name, or
+    by size), double-click a folder to open it, a document to edit it, a `.bas`
+    program or an app to run it; drag icons into folders or onto the Trash, and
+    Special > Empty Trash (with a confirmation box); File > New Folder
+  * **desk accessories** in the logo menu: Calculator, Note Pad, Alarm Clock,
+    Puzzle and Control Panel (desktop pattern)
+  * menus with command-key shortcuts (⌘O, ⌘W, ⌘N, ⌘T), shown in the menus
+  * the Terminal is a window like the others: move it, close it, reopen it
+    from the File menu or the Terminal icon
 * Shell commands: `ls [-l] cd pwd cat head echo touch mkdir rmdir rm [-r] cp mv
   wc clear uname [-a] whoami hostname date uptime free df ps dmesg neofetch
   history about reboot shutdown help`. Redirect output with `>` and `>>`.
@@ -55,9 +65,9 @@ shell and BASIC in your terminal.
 
 ## Run
 
-* **Emulator:** open `minux84-0.2.0-alpha.dsk` in a 68000 Macintosh emulator
+* **Emulator:** open `minux84-0.3.0-alpha.dsk` in a 68000 Macintosh emulator
   such as Mini vMac. You need your own Macintosh ROM file.
-* **Real Macintosh:** write `minux84-0.2.0-alpha.image` to a 400K floppy with
+* **Real Macintosh:** write `minux84-0.3.0-alpha.image` to a 400K floppy with
   a flux tool (Greaseweazle, FluxEngine) and start the Mac with it inserted.
 
 ## How it boots
@@ -143,6 +153,11 @@ History:
 * **0.2.0**: renamed from Linux84 to Minux84. The SDK header is `minux84.h`,
   the API prefix is `m84_`/`M84_`, and apps are `.m84` files. Apps built with
   the 0.1 SDK must be rebuilt.
+* **0.3.0**: System 1 style desktop: windows, Finder, Trash, desk accessories,
+  command-key shortcuts. Fixed in `emutest.py`: stopping the 68000 after a fixed
+  number of instructions could land between a compare and its branch, and
+  Unicorn then resumed with the wrong condition codes; slices now end at basic
+  blocks.
 
 If it still crashes, Minux84 shows its own crash screen in place of a Sad Mac:
 

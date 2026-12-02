@@ -1,4 +1,4 @@
-/* minux84.h - Minux84 SDK public API (version 1, 0.2.0-alpha)
+/* minux84.h - Minux84 SDK public API (version 1, 0.3.0-alpha)
  *
  * A Minux84 app is a relocatable 68000 binary (.m84, made by tools/reloc.py).
  * The kernel loads it into a 16 KB area below the screen, relocates it and calls

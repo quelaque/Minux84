@@ -32,10 +32,12 @@ F = """
 rev = lambda b: int("{:08b}".format(b)[::-1], 2)
 glyphs = [[rev(int(x, 16)) for x in g.split()] for g in F.replace("\n", "|").split("|") if g.strip()]
 assert len(glyphs) == 95, len(glyphs)
+# char 127: the command-key symbol, for menu shortcuts
+glyphs.append([0x44, 0xAA, 0x7C, 0x28, 0x7C, 0xAA, 0x44, 0x00])
 out = ["/* 8x8 font, ASCII 32..126 - public domain font8x8_basic (tools/mkfont.py) */",
-       "static const unsigned char font8[95][8] = {"]
+       "static const unsigned char font8[96][8] = {"]
 for i, g in enumerate(glyphs):
-    out.append("  {" + ",".join("0x%02X" % r for r in g) + "}, /* %r */" % chr(32 + i))
+    out.append("  {" + ",".join("0x%02X" % r for r in g) + "}, /* %s */" % (repr(chr(32 + i)) if i < 95 else "command key"))
 out.append("};")
 open(sys.argv[1], "w").write("\n".join(out) + "\n")
 # hex digit glyphs for the boot block's crash screen

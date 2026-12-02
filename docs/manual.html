@@ -110,7 +110,7 @@ pre{margin:.3em 0 1em;line-height:1.35;white-space:pre-wrap;overflow-wrap:anywhe
   <canvas class="logo" id="coverlogo" width="32" height="32" role="img" aria-label="Minux84 logo: a compact computer with a prompt on its screen"></canvas>
   <h1>Getting Started<br>With Minux84</h1>
   <div class="big" aria-hidden="true">Getting Started</div>
-  <div class="ver">Version 0.2.0-alpha</div>
+  <div class="ver">Version 0.3.0-alpha</div>
 </section>
 
 <!-- about this book -->
@@ -136,12 +136,15 @@ pre{margin:.3em 0 1em;line-height:1.35;white-space:pre-wrap;overflow-wrap:anywhe
     <div><div class="ttl"><a href="#ch1">Start Up Minux84</a></div>
       <ul><li>Making a startup disk</li><li>Starting up</li><li>Understanding the Minux84 desktop</li><li>Using the mouse</li><li>Shutting down</li></ul></div>
     <div class="lbl">Chapter 2</div>
+    <div><div class="ttl"><a href="#finder">Use the Finder</a></div>
+      <ul><li>Opening disks, folders and documents</li><li>Moving and throwing away</li><li>Desk accessories</li><li>Windows and shortcuts</li></ul></div>
+    <div class="lbl">Chapter 3</div>
     <div><div class="ttl"><a href="#ch2">Work in the Terminal</a></div>
       <ul><li>Typing a command</li><li>Files and folders</li><li>Saving what a command prints</li><li>Commands at a glance</li></ul></div>
-    <div class="lbl">Chapter 3</div>
+    <div class="lbl">Chapter 4</div>
     <div><div class="ttl"><a href="#ch3">Program in BASIC</a></div>
       <ul><li>Running a program</li><li>Writing a program</li><li>Saving your program</li><li>BASIC at a glance</li></ul></div>
-    <div class="lbl">Chapter 4</div>
+    <div class="lbl">Chapter 5</div>
     <div><div class="ttl"><a href="#ch4">Write Your Own Programs</a></div>
       <ul><li>Before you begin</li><li>Building the examples</li><li>Writing a program in C</li><li>What your program can do</li></ul></div>
     <div class="lbl">Appendix</div>
@@ -211,8 +214,8 @@ pre{margin:.3em 0 1em;line-height:1.35;white-space:pre-wrap;overflow-wrap:anywhe
       <h2 class="display">Making a startup disk</h2>
       <p>Download one of these files. Both hold the same disk.</p>
       <div class="dl">
-        <a href="https://github.com/quelaque/Minux84/raw/claude/modest-goldberg-2zjcpk/dist/minux84-0.2.0-alpha.dsk"><b>minux84-0.2.0-alpha.dsk</b><span>400K disk image, for emulators</span></a>
-        <a href="https://github.com/quelaque/Minux84/raw/claude/modest-goldberg-2zjcpk/dist/minux84-0.2.0-alpha.image"><b>minux84-0.2.0-alpha.image</b><span>DiskCopy 4.2 image, for a real disk</span></a>
+        <a href="https://github.com/quelaque/Minux84/raw/claude/modest-goldberg-2zjcpk/dist/minux84-0.3.0-alpha.dsk"><b>minux84-0.3.0-alpha.dsk</b><span>400K disk image, for emulators</span></a>
+        <a href="https://github.com/quelaque/Minux84/raw/claude/modest-goldberg-2zjcpk/dist/minux84-0.3.0-alpha.image"><b>minux84-0.3.0-alpha.image</b><span>DiskCopy 4.2 image, for a real disk</span></a>
       </div>
     </div>
     <div class="c3">
@@ -242,7 +245,7 @@ pre{margin:.3em 0 1em;line-height:1.35;white-space:pre-wrap;overflow-wrap:anywhe
     <div class="head"><h2 class="display">Understanding the Minux84 desktop</h2></div>
     <div class="two cols">
       <p>The desktop is what you see on the screen each time you start up. It's your working area.</p>
-      <p>Most of your work happens in the Terminal window, where you type commands. Everything else is reached with the mouse.</p>
+      <p>Windows show what is on the disk, the Terminal and the desk accessories. The window in front, the <i>active</i> window, has a striped title bar.</p>
     </div>
   </div>
   <div class="callfig" data-w="512" data-h="342">
@@ -253,9 +256,9 @@ pre{margin:.3em 0 1em;line-height:1.35;white-space:pre-wrap;overflow-wrap:anywhe
     <div class="img"><img src="img/desk.png" width="512" height="342" alt="The Minux84 desktop: menu bar, Terminal window showing neofetch, a disk icon and the Trash"></div>
     <div class="side r">
       <div class="lab" data-x="500" data-y="10" data-at="0.03">The clock shows the Macintosh's time.</div>
-      <div class="lab" data-x="484" data-y="45" data-at="0.15"><i>Icons</i> stand for things you can use. Click the disk to list it.</div>
-      <div class="lab" data-x="305" data-y="210" data-at="0.62">The <i>pointer</i> follows the mouse.</div>
-      <div class="lab" data-x="484" data-y="308" data-at="0.86">Click the <i>Trash</i> to see what is in <code>/tmp</code>.</div>
+      <div class="lab" data-x="484" data-y="45" data-at="0.15"><i>Icons</i> stand for things you can use. Double-click the disk to open it.</div>
+      <div class="lab" data-x="368" data-y="120" data-at="0.42">A <i>Finder window</i> shows what is on the disk.</div>
+      <div class="lab" data-x="484" data-y="308" data-at="0.86">Drag things to the <i>Trash</i> to throw them away.</div>
     </div>
     <svg class="lines" aria-hidden="true"></svg>
   </div>
@@ -272,8 +275,8 @@ pre{margin:.3em 0 1em;line-height:1.35;white-space:pre-wrap;overflow-wrap:anywhe
     <div class="c3">
       <h3 class="display">Press and choose</h3>
       <p>To use a menu, <i>press</i>: point to its title and hold the mouse button down. The menu appears. Move down to a command and release the button.</p>
-      <p>Try View, then neofetch.</p>
-      <figure class="shot"><img src="img/menu-crop.png" width="300" height="100" alt="The View menu open with neofetch highlighted"></figure>
+      <p>Try the File menu. A <kbd>⌘</kbd> and a letter beside a command is its shortcut: hold down <kbd>⌘</kbd> and type the letter.</p>
+      <figure class="shot"><img src="img/menu-crop.png" width="250" height="130" alt="The File menu open, with Open highlighted and the command-key shortcuts at the right"></figure>
       <p class="cap">Commands shown in grey are not available yet.</p>
     </div>
   </div>
@@ -306,9 +309,82 @@ pre{margin:.3em 0 1em;line-height:1.35;white-space:pre-wrap;overflow-wrap:anywhe
   <div class="folio"><span>4</span><span>Chapter 1: Start Up Minux84</span><span></span></div>
 </section>
 
-<!-- chapter 2 -->
-<section class="sheet" id="ch2" aria-label="Chapter 2">
+<!-- chapter 2: the Finder -->
+<section class="sheet" id="finder" aria-label="Chapter 2">
   <div class="tab">Chapter 2</div>
+  <div class="row">
+    <div class="head"><h1 class="display">Use the<br>Finder</h1></div>
+    <div class="c2">
+      <h2 class="display">Opening disks, folders and documents</h2>
+      <ol class="steps">
+        <li><b>Double-click the Minux84 disk icon.</b>A window opens and shows the folders on the disk as icons.</li>
+        <li><b>Double-click a folder to open it.</b>Each folder opens in its own window. Try <i>home</i>, then <i>user</i>.</li>
+        <li><b>Double-click a document to open it.</b>Its text appears in a window. Type to add to it; <kbd>Backspace</kbd> takes back the last character.</li>
+      </ol>
+      <p>Double-clicking a BASIC program (a <code>.bas</code> file) or a program in the <i>apps</i> folder runs it in the Terminal.</p>
+    </div>
+    <div class="c3"><figure class="shot"><img src="img/finder-crop.png" width="348" height="124" alt="Three Finder windows: the disk, home and user, with readme.txt selected"></figure>
+      <p class="cap">A selected icon is shown in black.</p></div>
+  </div>
+  <hr>
+  <div class="row">
+    <div class="head"><h2 class="display">Moving and throwing away</h2></div>
+    <div class="c2">
+      <ul class="sq">
+        <li>Drag an icon onto a folder, or into another folder's window, to move it there.</li>
+        <li>Drag an icon onto the Trash to throw it away. The Trash bulges while it holds something.</li>
+        <li>Choose Empty Trash from the Special menu and click OK to delete what is in it for good.</li>
+      </ul>
+    </div>
+    <div class="c3">
+      <ul class="sq">
+        <li>Choose New Folder from the File menu (<kbd>⌘N</kbd>) to make a folder in the active window.</li>
+        <li>The View menu shows the active window's contents by Icon, by Name or by Size.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="folio"><span></span><span>Opening disks, folders and documents</span><span>5</span></div>
+</section>
+
+<section class="sheet" aria-label="Chapter 2, desk accessories">
+  <div class="row" style="margin-top:0">
+    <div class="head"><h2 class="display">Desk accessories</h2><p>Choose them from the menu under the Minux84 logo. Close one with its close box or <kbd>⌘W</kbd>.</p></div>
+    <div class="two">
+      <dl class="terms prose">
+        <dt>Calculator</dt><dd>Click the keys or type them. <code>C</code> clears.</dd>
+        <dt>Note Pad</dt><dd>A page for notes, kept in <code>notepad.txt</code> in your home folder.</dd>
+        <dt>Alarm Clock</dt><dd>The time and the date.</dd>
+        <dt>Puzzle</dt><dd>Click a tile next to the gap to slide it. Put 1 to 15 in order.</dd>
+        <dt>Control Panel</dt><dd>Click a pattern to change the desktop.</dd>
+      </dl>
+    </div>
+  </div>
+  <figure class="shot" style="margin:22px 0 0"><img src="img/das.png" width="512" height="342" alt="The desktop with the Control Panel, Calculator showing 15, the Puzzle and the Alarm Clock open"></figure>
+  <hr>
+  <div class="row">
+    <div class="head"><h2 class="display">Windows and shortcuts</h2></div>
+    <div class="c2">
+      <ul class="sq">
+        <li>Click a window to bring it to the front.</li>
+        <li>Drag a window by its title bar to move it.</li>
+        <li>Click the close box at the left of the title bar to close it.</li>
+      </ul>
+    </div>
+    <div class="c3">
+      <dl class="terms">
+        <dt>⌘O</dt><dd>Open the selected icon</dd>
+        <dt>⌘W</dt><dd>Close the active window</dd>
+        <dt>⌘N</dt><dd>New folder</dd>
+        <dt>⌘T</dt><dd>Bring up the Terminal</dd>
+      </dl>
+    </div>
+  </div>
+  <div class="folio"><span>6</span><span>Chapter 2: Use the Finder</span><span></span></div>
+</section>
+
+<!-- chapter 3 -->
+<section class="sheet" id="ch2" aria-label="Chapter 3">
+  <div class="tab">Chapter 3</div>
   <div class="row">
     <div class="head"><h1 class="display">Work in the<br>Terminal</h1></div>
     <div class="c2">
@@ -342,10 +418,10 @@ cat notes/todo.txt</pre>
     </div>
     <div class="c3"><figure class="shot"><img src="img/files-crop.png" width="416" height="164" alt="The Terminal after making a folder, saving a note in it and reading it back"></figure></div>
   </div>
-  <div class="folio"><span></span><span>Typing a command</span><span>5</span></div>
+  <div class="folio"><span></span><span>Typing a command</span><span>7</span></div>
 </section>
 
-<section class="sheet" aria-label="Chapter 2, commands">
+<section class="sheet" aria-label="Chapter 3, commands">
   <div class="row" style="margin-top:0">
     <div class="head"><h2 class="display">Commands at a glance</h2><p>Type <code>help</code> to see this list on the screen.</p></div>
     <div class="two">
@@ -369,12 +445,12 @@ cat notes/todo.txt</pre>
       <p style="margin-top:14px">Programs in the <code>/apps</code> folder run when you type their name: <code>hello</code> and <code>sketch</code> come on the disk.</p>
     </div>
   </div>
-  <div class="folio"><span>6</span><span>Chapter 2: Work in the Terminal</span><span></span></div>
+  <div class="folio"><span>8</span><span>Chapter 3: Work in the Terminal</span><span></span></div>
 </section>
 
 <!-- chapter 3 -->
-<section class="sheet" id="ch3" aria-label="Chapter 3">
-  <div class="tab">Chapter 3</div>
+<section class="sheet" id="ch3" aria-label="Chapter 4">
+  <div class="tab">Chapter 4</div>
   <div class="row">
     <div class="head"><h1 class="display">Program in<br>BASIC</h1></div>
     <div class="c2">
@@ -407,10 +483,10 @@ basic guess.bas</pre>
       <p>Lines without a number run at once: <code>PRINT 7*6</code> prints 42.</p>
     </div>
   </div>
-  <div class="folio"><span></span><span>Running a program</span><span>7</span></div>
+  <div class="folio"><span></span><span>Running a program</span><span>9</span></div>
 </section>
 
-<section class="sheet" aria-label="Chapter 3, BASIC at a glance">
+<section class="sheet" aria-label="Chapter 4, BASIC at a glance">
   <div class="row" style="margin-top:0">
     <div class="head"><h2 class="display">BASIC at a glance</h2><p>Variables are the letters A to Z. They hold whole numbers.</p></div>
     <div class="two">
@@ -428,12 +504,12 @@ basic guess.bas</pre>
       </dl>
     </div>
   </div>
-  <div class="folio"><span>8</span><span>Chapter 3: Program in BASIC</span><span></span></div>
+  <div class="folio"><span>10</span><span>Chapter 4: Program in BASIC</span><span></span></div>
 </section>
 
 <!-- chapter 4 -->
-<section class="sheet" id="ch4" aria-label="Chapter 4">
-  <div class="tab">Chapter 4</div>
+<section class="sheet" id="ch4" aria-label="Chapter 5">
+  <div class="tab">Chapter 5</div>
   <div class="row">
     <div class="head"><h1 class="display">Write Your<br>Own Programs</h1></div>
     <div class="c2">
@@ -444,7 +520,7 @@ basic guess.bas</pre>
         <li>Python 3</li>
       </ul>
       <div class="dl">
-        <a href="https://github.com/quelaque/Minux84/raw/claude/modest-goldberg-2zjcpk/dist/minux84-sdk-0.2.0-alpha.zip"><b>minux84-sdk-0.2.0-alpha.zip</b><span>Header, libraries, examples and disk tools</span></a>
+        <a href="https://github.com/quelaque/Minux84/raw/claude/modest-goldberg-2zjcpk/dist/minux84-sdk-0.3.0-alpha.zip"><b>minux84-sdk-0.3.0-alpha.zip</b><span>Header, libraries, examples and disk tools</span></a>
       </div>
     </div>
     <div class="c3">
@@ -475,10 +551,10 @@ int main(const m84_api *os,
       <p>A program can be up to 16K, code and data together. The file name is the command name.</p>
     </div>
   </div>
-  <div class="folio"><span></span><span>Before you begin</span><span>9</span></div>
+  <div class="folio"><span></span><span>Before you begin</span><span>11</span></div>
 </section>
 
-<section class="sheet" aria-label="Chapter 4, what your program can do">
+<section class="sheet" aria-label="Chapter 5, what your program can do">
   <div class="row" style="margin-top:0">
     <div class="head"><h2 class="display">What your program can do</h2><p>The SDK's README lists every call with its arguments.</p></div>
     <div class="two">
@@ -495,7 +571,7 @@ int main(const m84_api *os,
       </dl>
     </div>
   </div>
-  <div class="folio"><span>10</span><span>Chapter 4: Write Your Own Programs</span><span></span></div>
+  <div class="folio"><span>12</span><span>Chapter 5: Write Your Own Programs</span><span></span></div>
 </section>
 
 <!-- appendix -->
@@ -539,7 +615,7 @@ int main(const m84_api *os,
       <dl class="terms">
         <dt>Disk</dt><dd>One 400K disk</dd>
         <dt>Screen</dt><dd>512 × 342, black and white</dd>
-        <dt>System</dt><dd>24K of code, 44K in memory</dd>
+        <dt>System</dt><dd>37K of code, 56K in memory</dd>
       </dl>
     </div>
   </div>
@@ -547,7 +623,7 @@ int main(const m84_api *os,
     <div class="head"></div>
     <div class="two"><h2 class="display" style="margin-top:20px">Congratulations!</h2><p>You've finished this book. The README and the SDK's README on the source page have the details.</p></div>
   </div>
-  <div class="folio"><span></span><span>If Something Goes Wrong</span><span>11</span></div>
+  <div class="folio"><span></span><span>If Something Goes Wrong</span><span>13</span></div>
 </section>
 
 <!-- back -->
