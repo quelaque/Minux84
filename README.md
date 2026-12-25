@@ -54,6 +54,10 @@ its own 44 KB kernel that brings a Unix look and command set to that machine.
     model; hidden lines removed, also between solids; solids can be turned
     and cylinders laid over; isometric/front/top/side views, zoom, exact
     sizes typed in millimetres; saves `.c3d` models
+  * **Web**: a text web browser. The Mac has no network, and today's sites
+    need encryption a 68000 cannot do, so a helper on a modern computer
+    (`tools/m84proxy.py`) joined by a serial cable to the modem port fetches
+    the pages (https too) and sends them as text with links (see below)
   * **BASIC**: an integer BASIC (`PRINT INPUT LET IF/THEN GOTO GOSUB RETURN
     FOR/NEXT/STEP END REM CLS BEEP RND() ABS()`, `NEW LIST RUN SAVE LOAD FILES`)
   * `hello` and `sketch`, two small SDK examples
@@ -85,6 +89,23 @@ shell and BASIC in your terminal.
   such as Mini vMac. You need your own Macintosh ROM file.
 * **Real Macintosh:** write `minux84-0.4.0-alpha.image` to a 400K floppy with
   a flux tool (Greaseweazle, FluxEngine) and start the Mac with it inserted.
+
+## The web
+
+1. Join the Mac's modem port (the one with the telephone sign: a 9-pin
+   connector on a 128K or 512K, an 8-pin round one on a Plus) to a modern
+   computer with a Macintosh serial cable and a USB-serial adapter.
+2. On that computer: `pip install pyserial`, then
+   `python3 tools/m84proxy.py --port /dev/ttyUSB0` (the adapter's name;
+   `COM3` or such on Windows). It talks at 19200 baud.
+3. On the Mac, type `web` (or `web some words to search for`). File > Open
+   Location (⌘L) takes an address; click an underlined link to follow it;
+   ⌘B goes back; Space shows the next screen.
+
+With an emulator that joins the modem port to a TCP socket, run the helper
+with `--listen 2323`. Pages come as text only (no pictures, scripts or
+forms); sites that need JavaScript do not work. Infinite Mac has no serial
+port, so the web app cannot be used there.
 
 ## How it boots
 

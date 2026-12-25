@@ -146,12 +146,15 @@ pre{margin:.3em 0 1em;line-height:1.35;white-space:pre-wrap;overflow-wrap:anywhe
     <div><div class="ttl"><a href="#paint">Paint and Draw</a></div>
       <ul><li>Starting Paint</li><li>The tools and patterns</li><li>Saving a picture</li><li>Technical drawings with CAD</li><li>Models in three dimensions</li></ul></div>
     <div class="lbl">Chapter 5</div>
+    <div><div class="ttl"><a href="#web">Read the Web</a></div>
+      <ul><li>Joining the Macintosh to a computer</li><li>Going from page to page</li></ul></div>
+    <div class="lbl">Chapter 6</div>
     <div><div class="ttl"><a href="#ch2">Work in the Terminal</a></div>
       <ul><li>Typing a command</li><li>Files and folders</li><li>Saving what a command prints</li><li>Commands at a glance</li></ul></div>
-    <div class="lbl">Chapter 6</div>
+    <div class="lbl">Chapter 7</div>
     <div><div class="ttl"><a href="#ch3">Program in BASIC</a></div>
       <ul><li>Running a program</li><li>Writing a program</li><li>Saving your program</li><li>BASIC at a glance</li></ul></div>
-    <div class="lbl">Chapter 7</div>
+    <div class="lbl">Chapter 8</div>
     <div><div class="ttl"><a href="#ch4">Write Your Own Programs</a></div>
       <ul><li>Before you begin</li><li>Building the examples</li><li>Writing a program in C</li><li>What your program can do</li></ul></div>
     <div class="lbl">Appendix</div>
@@ -568,9 +571,37 @@ pre{margin:.3em 0 1em;line-height:1.35;white-space:pre-wrap;overflow-wrap:anywhe
   <div class="folio"><span>12</span><span>Models in three dimensions</span><span></span></div>
 </section>
 
-<!-- chapter 5: the Terminal -->
-<section class="sheet" id="ch2" aria-label="Chapter 5">
+<!-- chapter 5: the web -->
+<section class="sheet" id="web" aria-label="Chapter 5">
   <div class="tab">Chapter 5</div>
+  <div class="row">
+    <div class="head"><h1 class="display">Read the<br>Web</h1></div>
+    <div class="c2">
+      <h2 class="display">Joining the Macintosh to a computer</h2>
+      <p>The Macintosh has no network of its own, and today's web sites use a kind of encryption that would take a 68000 minutes for each page. So the web comes through a <i>helper</i>: a small program on a modern computer that fetches each page and sends it to the Macintosh as text, through a cable.</p>
+      <ol class="steps">
+        <li><b>Join the modem port to the computer.</b>The modem port is the one with the telephone sign. Use a Macintosh serial cable and a USB-serial adapter.</li>
+        <li><b>Start the helper on the computer.</b><pre>python3 m84proxy.py --port /dev/ttyUSB0</pre>It is in the SDK's <code>tools</code> folder and needs Python&nbsp;3 with <code>pyserial</code>.</li>
+        <li><b>Type <code>web</code> in the Terminal.</b></li>
+      </ol>
+    </div>
+    <div class="c3">
+      <h2 class="display">Going from page to page</h2>
+      <ul class="sq">
+        <li>Choose Open Location from the File menu (<kbd>⌘L</kbd>) and type an address, such as <code>en.wikipedia.org</code>, or a few words to search for.</li>
+        <li>Click an underlined link to follow it. Back (<kbd>⌘B</kbd>) returns to the page before.</li>
+        <li>Press <kbd>Space</kbd> for the next screenful, <kbd>Backspace</kbd> for the one before, or use the scroll bar.</li>
+      </ul>
+      <p class="note">Pages come as words and links only: no pictures, and sites that need JavaScript don't work. An emulator needs a serial port joined to the helper (<code>--listen 2323</code>); Infinite Mac has none.</p>
+    </div>
+  </div>
+  <figure class="shot" style="margin:22px 0 0"><img src="img/web.png" width="512" height="342" alt="The Web app showing a page of text with an underlined link, the address at the top"></figure>
+  <div class="folio"><span></span><span>Read the Web</span><span>13</span></div>
+</section>
+
+<!-- chapter 6: the Terminal -->
+<section class="sheet" id="ch2" aria-label="Chapter 6">
+  <div class="tab">Chapter 6</div>
   <div class="row">
     <div class="head"><h1 class="display">Work in the<br>Terminal</h1></div>
     <div class="c2">
@@ -604,10 +635,10 @@ cat notes/todo.txt</pre>
     </div>
     <div class="c3"><figure class="shot"><img src="img/files-crop.png" width="416" height="164" alt="The Terminal after making a folder, saving a note in it and reading it back"></figure></div>
   </div>
-  <div class="folio"><span></span><span>Typing a command</span><span>13</span></div>
+  <div class="folio"><span>14</span><span>Typing a command</span><span></span></div>
 </section>
 
-<section class="sheet" aria-label="Chapter 5, commands">
+<section class="sheet" aria-label="Chapter 6, commands">
   <div class="row" style="margin-top:0">
     <div class="head"><h2 class="display">Commands at a glance</h2><p>Type <code>help</code> to see this list on the screen.</p></div>
     <div class="two">
@@ -629,15 +660,15 @@ cat notes/todo.txt</pre>
         <dt>about, help</dt><dd>Shows the About box or the command list</dd>
         <dt>reboot, shutdown</dt><dd>Restarts or shuts down</dd>
       </dl>
-      <p style="margin-top:14px">Programs in the <code>/apps</code> folder run when you type their name: <code>basic</code>, <code>paint</code>, <code>cad</code>, <code>cad3d</code>, <code>hello</code> and <code>sketch</code> come on the disk. A program is read from the disk each time you run it, so the drive works for a moment first.</p>
+      <p style="margin-top:14px">Programs in the <code>/apps</code> folder run when you type their name: <code>basic</code>, <code>paint</code>, <code>cad</code>, <code>cad3d</code>, <code>web</code>, <code>hello</code> and <code>sketch</code> come on the disk. A program is read from the disk each time you run it, so the drive works for a moment first.</p>
     </div>
   </div>
-  <div class="folio"><span>14</span><span>Chapter 5: Work in the Terminal</span><span></span></div>
+  <div class="folio"><span></span><span>Chapter 6: Work in the Terminal</span><span>15</span></div>
 </section>
 
 <!-- chapter 6: BASIC -->
-<section class="sheet" id="ch3" aria-label="Chapter 6">
-  <div class="tab">Chapter 6</div>
+<section class="sheet" id="ch3" aria-label="Chapter 7">
+  <div class="tab">Chapter 7</div>
   <div class="row">
     <div class="head"><h1 class="display">Program in<br>BASIC</h1></div>
     <div class="c2">
@@ -670,10 +701,10 @@ basic guess.bas</pre>
       <p>Lines without a number run at once: <code>PRINT 7*6</code> prints 42.</p>
     </div>
   </div>
-  <div class="folio"><span></span><span>Running a program</span><span>15</span></div>
+  <div class="folio"><span>16</span><span>Running a program</span><span></span></div>
 </section>
 
-<section class="sheet" aria-label="Chapter 6, BASIC at a glance">
+<section class="sheet" aria-label="Chapter 7, BASIC at a glance">
   <div class="row" style="margin-top:0">
     <div class="head"><h2 class="display">BASIC at a glance</h2><p>Variables are the letters A to Z. They hold whole numbers.</p></div>
     <div class="two">
@@ -691,12 +722,12 @@ basic guess.bas</pre>
       </dl>
     </div>
   </div>
-  <div class="folio"><span>16</span><span>Chapter 6: Program in BASIC</span><span></span></div>
+  <div class="folio"><span></span><span>Chapter 7: Program in BASIC</span><span>17</span></div>
 </section>
 
 <!-- chapter 7: programming -->
-<section class="sheet" id="ch4" aria-label="Chapter 7">
-  <div class="tab">Chapter 7</div>
+<section class="sheet" id="ch4" aria-label="Chapter 8">
+  <div class="tab">Chapter 8</div>
   <div class="row">
     <div class="head"><h1 class="display">Write Your<br>Own Programs</h1></div>
     <div class="c2">
@@ -738,10 +769,10 @@ int main(const m84_api *os,
       <p>A program can be up to 16K, code and data together. The file name is the command name. Paint, CAD, CAD 3D and BASIC are built this way; their source is in the SDK's <code>examples</code> folder.</p>
     </div>
   </div>
-  <div class="folio"><span></span><span>Before you begin</span><span>17</span></div>
+  <div class="folio"><span>18</span><span>Before you begin</span><span></span></div>
 </section>
 
-<section class="sheet" aria-label="Chapter 7, what your program can do">
+<section class="sheet" aria-label="Chapter 8, what your program can do">
   <div class="row" style="margin-top:0">
     <div class="head"><h2 class="display">What your program can do</h2><p>The SDK's README lists every call with its arguments.</p></div>
     <div class="two">
@@ -763,7 +794,7 @@ int main(const m84_api *os,
       </dl>
     </div>
   </div>
-  <div class="folio"><span>18</span><span>Chapter 7: Write Your Own Programs</span><span></span></div>
+  <div class="folio"><span></span><span>Chapter 8: Write Your Own Programs</span><span>19</span></div>
 </section>
 
 <!-- appendix -->
@@ -817,7 +848,7 @@ int main(const m84_api *os,
     <div class="head"></div>
     <div class="two"><h2 class="display" style="margin-top:20px">Congratulations!</h2><p>You've finished this book. The README and the SDK's README on the source page have the details.</p></div>
   </div>
-  <div class="folio"><span></span><span>If Something Goes Wrong</span><span>19</span></div>
+  <div class="folio"><span>20</span><span>If Something Goes Wrong</span><span></span></div>
 </section>
 
 <!-- back -->

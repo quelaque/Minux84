@@ -27,7 +27,8 @@ usage: emutest.py disk.dsk out.png [--mem 128|512|4096] [--keys "ls\\n..."]
   keys: text to type; "\\n" is Return. "@x,y>x2,y2;" moves the mouse to x,y,
   presses the button, drags to x2,y2 and releases; ending in "^" instead of
   ";" keeps the button down (to capture an open menu); "@x,y." just moves.
-  "\u2318x" types x with the Command key held."""
+  "\u2318x" types x with the Command key held; "~" waits about a second.
+  --modem CMD joins a program to the modem port (see tools/m84proxy.py)."""
 import argparse, re, struct, sys
 from unicorn import (Uc, UC_ARCH_M68K, UC_MODE_BIG_ENDIAN, UC_HOOK_INTR, UcError,
                      UC_HOOK_MEM_READ, UC_HOOK_MEM_WRITE)
@@ -44,6 +45,7 @@ ap.add_argument("--wait", type=int, default=300,
                 help="slices (about 1/60 s each) after start before typing: the start-up screen")
 ap.add_argument("--dump", default="", help="kernel symbols to print at the end, e.g. nwz,wz:8")
 ap.add_argument("--trace", default="", help="kernel functions to log with their first stack arguments, e.g. menu_action,click")
+ap.add_argument("--modem", default="", help="a command joined to the modem port (SCC channel A) at 19200 baud, e.g. the web helper with --stdio")
 ap.add_argument("--save-disk", default="", help="write the floppy, with what the kernel saved, to this file")
 ap.add_argument("--motor-timeout", type=int, default=90, help="ticks before the ROM's driver switches the floppy off")
 ap.add_argument("--absmouse", action="store_true",
@@ -66,6 +68,7 @@ for tok in re.split(r"(@\d+,\d+(?:>\d+,\d+)?[;^.])", a.keys.encode("latin-1", "b
         continue
     cmd = False
     for ch in tok:
+        if ch == "~": script.append(("pause", 60)); continue   # "~": wait about a second
         if ch == "\u2318": cmd = True; continue          # "⌘x": x with the Command key held
         ch = "\r" if ch == "\n" else ch
         if cmd:
@@ -228,8 +231,35 @@ def mouse_step():
 scc = {c: {"ptr": 0, "wr15": 0x08, "latched": None} for c in (0, 2)}
 scc_reads = {"n": 0}
 def scc_live(ctl): return mouse["x1"] if ctl == 2 else mouse["y1"]
+# the modem port: bytes from the helper arrive at 19200 baud (one every
+# 625 budget units, about 1/32 of a tick) into the SCC's 3-byte FIFO
+modem = {"proc": None, "pending": bytearray(), "fifo": [], "due": 0, "overrun": 0, "lock": None}
+if a.modem:
+    import shlex, subprocess, threading
+    modem["proc"] = subprocess.Popen(shlex.split(a.modem), stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    modem["lock"] = threading.Lock()
+    def _reader():
+        while True:
+            b = modem["proc"].stdout.read1(256)
+            if not b: return
+            with modem["lock"]: modem["pending"] += b
+    threading.Thread(target=_reader, daemon=True).start()
+def modem_tick():
+    if not modem["proc"]: return
+    now = st["slice"] * 20000 + (20000 - BUDGET["left"])
+    with modem["lock"]:
+        if not modem["pending"]: modem["due"] = now; return
+        while modem["due"] <= now and modem["pending"]:
+            if len(modem["fifo"]) < 3: modem["fifo"].append(modem["pending"].pop(0))
+            else:
+                modem["overrun"] += 1; modem["pending"].pop(0)
+                st["stop"] = st["stop"] or "serial overrun: the modem port was not read in time"
+            modem["due"] += 625
 def scc_read(uc, off, size, _):
     ctl = off - 0xFF8
+    if ctl == 6:                                     # channel A data
+        modem_tick()
+        return modem["fifo"].pop(0) if modem["fifo"] else 0
     if ctl in (0, 2):
         scc_reads["n"] += 1
         if scc_reads["n"] % 4 == 0: mouse_step()       # the kernel sees each step
@@ -239,10 +269,16 @@ def scc_read(uc, off, size, _):
             dcd = c["latched"]
         else:
             dcd = scc_live(ctl)
-        return 0x04 | (0x08 if dcd else 0)
+        if ctl == 2: modem_tick()
+        return 0x04 | (0x08 if dcd else 0) | (0x01 if ctl == 2 and modem["fifo"] else 0)
     return 0
 def scc_write(uc, off, size, value, _):
     ctl = off - 0xFF9
+    if ctl == 6:                                     # channel A data: to the helper
+        if modem["proc"]:
+            try: modem["proc"].stdin.write(bytes([value & 0xFF])); modem["proc"].stdin.flush()
+            except OSError: pass
+        return
     if ctl not in (0, 2): return
     c = scc[ctl]
     if c["ptr"] == 0:
@@ -377,6 +413,9 @@ pc = bootbuf + 2
 for i in range(a.slices):
     st["slice"] = i
     via_tick()
+    if script and script[0][0] == "pause" and i >= a.wait:
+        if "until" not in st: st["until"] = i + script[0][1]
+        elif i >= st["until"]: script.pop(0); del st["until"]
     if mu.reg_read(UC_M68K_REG_SR) & 0x0700 == 0:          # the ROM's handlers run
         rom_irq(mu)
         if st["stop"]: break

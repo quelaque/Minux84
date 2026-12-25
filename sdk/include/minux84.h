@@ -96,6 +96,11 @@ struct m84_api {
     int  (*menuselect)(int x, int y);     /* a click at x,y in the menu bar:
                                              pulls the menu down; returns
                                              menu*256 + item, or -1         */
+    /* the modem port, polled (no interrupts: read it often, or use flow
+       control; the SCC keeps only 3 bytes)                                */
+    void (*ser_open)(long baud);          /* 9600, 19200 or 57600, 8N1      */
+    void (*ser_put)(int c);
+    int  (*ser_get)(void);                /* -1 if nothing came             */
 };
 typedef struct m84_api m84_api;
 

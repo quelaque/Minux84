@@ -18,6 +18,8 @@ bootable 400K floppy together with the OS.
 | `examples/paint.c` | Paint: tools, patterns, its own menus, dialogs, saving |
 | `examples/cad.c` | CAD: shapes kept as objects, selection, zoom, grid and snapping |
 | `examples/cad3d.c` | CAD 3D: integer 3D wireframe, rotation, back-edge removal |
+| `examples/web.c` | Web: a text web browser over the modem port |
+| `tools/m84proxy.py` | The helper the web app talks to, on the computer at the other end of the cable |
 | `rootfs/` | The files a new floppy starts with (`mkdisk.py --root`) |
 | `bin/boot.bin`, `bin/kernel.m84` | Prebuilt Minux84 boot block and kernel |
 | `tools/mkdisk.py` | Builds the floppy image with your apps |
@@ -105,6 +107,7 @@ Version 2 (Minux84 0.4; check `os->version >= 2`):
 | `busy(on)` | The hourglass pointer |
 | `menubar(titles,items)` | Show your own menus (lists end with 0; `"(Cut|X"` disabled, `"!Grid"` checked, `"-"` a line) |
 | `menuselect(x,y)` | For a click in the menu bar: pull the menu down; returns menu*256+item or -1 |
+| `ser_open(baud)`, `ser_put(c)`, `ser_get()` | The modem port, polled (9600, 19200, 57600 baud, 8N1); the SCC keeps 3 bytes, so read often or use flow control |
 
 Files live in memory until `sync()` (or the user's Save) writes them to the
 floppy. The table is passed to `main`. The kernel also keeps a pointer to it 4 bytes after its own start.

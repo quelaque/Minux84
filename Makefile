@@ -7,7 +7,7 @@ CFLAGS  = -m68000 -Os -ffreestanding -fno-builtin -nostdlib -fno-pic -fomit-fram
           -fno-store-merging -fdisable-tree-bswap -fno-tree-loop-distribute-patterns -Wall -Wno-misleading-indentation -Wno-unused-function -Isdk/include
 LDFLAGS = -Wl,-q -Wl,--no-dynamic-linker -static
 B    = build
-APPS = basic cad cad3d hello paint sketch
+APPS = basic cad cad3d hello paint sketch web
 
 all: $(B)/minux84.dsk
 
@@ -42,7 +42,7 @@ release: all
 	rm -rf $(SDKDIR) && mkdir -p $(SDKDIR)/bin $(SDKDIR)/tools dist
 	cp -r sdk/include sdk/lib sdk/examples sdk/Makefile sdk/README.md rootfs $(SDKDIR)/
 	cp $(B)/boot.bin $(B)/kernel.m84 $(SDKDIR)/bin/
-	cp tools/mkdisk.py tools/reloc.py $(SDKDIR)/tools/
+	cp tools/mkdisk.py tools/reloc.py tools/m84proxy.py $(SDKDIR)/tools/
 	cd $(B) && rm -f ../dist/minux84-sdk-$(VERSION).zip && zip -qr ../dist/minux84-sdk-$(VERSION).zip minux84-sdk-$(VERSION)
 	cp $(B)/minux84.dsk dist/minux84-$(VERSION).dsk
 	cp $(B)/minux84.image dist/minux84-$(VERSION).image

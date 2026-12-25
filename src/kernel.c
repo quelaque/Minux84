@@ -528,12 +528,30 @@ static int  a_shell(const char*cmd){ char l[64]; scpy(l,cmd,64); exec(l); return
 static void a_busy(int on){ wait_cursor(on); }
 static void a_menubar(const char*const*titles,const char*const*const*items);
 static int a_menuselect(int x,int y);
+/* the modem port (SCC channel A), polled: 8 data bits, 1 stop, no parity.
+   The mouse uses the DCD pins only, so it keeps working. */
+#ifdef HOST
+static void a_ser_open(long baud){ (void)baud; }
+static void a_ser_put(int c){ (void)c; }
+static int  a_ser_get(void){ return -1; }
+#else
+#define SCC_A_DATA_RD (*(volatile u8*)0x9FFFFE)
+#define SCC_A_DATA_WR (*(volatile u8*)0xBFFFFF)
+static void a_ser_open(long baud){
+  u8 tc=baud>=57600?0:baud>=19200?4:baud>=9600?10:22;  /* time constants for the 3.672 MHz clock */
+  scc_wr(SCC_A_CTL,4,0x44); scc_wr(SCC_A_CTL,3,0xC0); scc_wr(SCC_A_CTL,5,0x60);
+  scc_wr(SCC_A_CTL,11,0x50); scc_wr(SCC_A_CTL,12,tc); scc_wr(SCC_A_CTL,13,0); scc_wr(SCC_A_CTL,14,0x01);
+  scc_wr(SCC_A_CTL,3,0xC1); scc_wr(SCC_A_CTL,5,0xEA); scc_wr(SCC_A_CTL,1,0x00); scc_wr(SCC_A_CTL,15,0x00);
+  scc_wr(SCC_A_CTL,0,0x30); scc_wr(SCC_A_CTL,0,0x10); }  /* clear errors, unlatch ext/status */
+static void a_ser_put(int c){ int n=0; while(!(SCC_RD(SCC_A_CTL)&0x04)&&++n<20000); SCC_A_DATA_WR=c; NOP(); }
+static int  a_ser_get(void){ u8 r=SCC_RD(SCC_A_CTL); NOP(); if(!(r&0x01)) return -1; u8 c=SCC_A_DATA_RD; NOP(); return c; }
+#endif
 const struct m84_api m84_api_table = { M84_MAGIC, M84_API_VERSION, 0,
   a_putc,a_puts,a_putn,a_getline,a_getkey,a_pollkey,a_clear,
   a_fill,a_invert,a_frame,a_text,a_ticks,a_mouse,a_button,a_fread,a_fwrite,
   sysbeep,a_screen,a_redraw,a_random,
   a_pollkey2,bbreak,a_text2,a_textwidth,a_alert,ask_box,save_data,a_fread_at,a_fappend,a_shell,a_busy,
-  a_menubar,a_menuselect };
+  a_menubar,a_menuselect,a_ser_open,a_ser_put,a_ser_get };
 
 static int ac; static char *av[10];
 static int app_running; static u32 app_mem;
@@ -638,7 +656,7 @@ static void help(void){
         " dmesg neofetch history about sync\n"
         " reboot shutdown help\n"
         "Apps in /apps run by name: basic [file],\n"
-        " paint, cad, cad3d [file], hello, sketch.\n"
+        " paint, cad, cad3d [file], web, hello.\n"
         "Redirect: cmd > file   cmd >> file\n");
 }
 static char hist[8][64]; static int nhist;
