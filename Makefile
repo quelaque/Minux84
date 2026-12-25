@@ -1,4 +1,4 @@
-VERSION = 0.4.1-alpha
+VERSION = 0.4.2-alpha
 CROSS  ?= m68k-linux-gnu-
 CC      = $(CROSS)gcc
 OBJCOPY = $(CROSS)objcopy
@@ -6,8 +6,10 @@ CFLAGS  = -m68000 -Os -ffreestanding -fno-builtin -nostdlib -fno-pic -fomit-fram
           --param=min-pagesize=0 \
           -fno-store-merging -fdisable-tree-bswap -fno-tree-loop-distribute-patterns -Wall -Wno-misleading-indentation -Wno-unused-function -Isdk/include
 LDFLAGS = -Wl,-q -Wl,--no-dynamic-linker -static
+# the kernel must fit a 128K Mac: a few hundred bytes smaller this way
+KFLAGS  = -fno-jump-tables -fno-inline-small-functions -fno-optimize-sibling-calls
 B    = build
-APPS = basic cad cad3d hello paint sketch web
+APPS = basic bricks cad cad3d hello mines paint sketch web
 
 all: $(B)/minux84.dsk
 
@@ -22,7 +24,7 @@ $(B)/boot.bin: src/boot.S src/hexfont.inc | $(B)
 	$(CROSS)ld -Ttext=0 --oformat binary -o $@ $(B)/boot.o
 
 $(B)/kernel.m84: src/start.S src/kernel.c src/font.h src/pfont.h src/icons.h src/logo.h src/link.ld sdk/lib/m84rt.c sdk/include/minux84.h tools/reloc.py | $(B)
-	$(CC) $(CFLAGS) -T src/link.ld $(LDFLAGS) src/start.S src/kernel.c sdk/lib/m84rt.c -o $(B)/kernel.elf
+	$(CC) $(CFLAGS) $(KFLAGS) -T src/link.ld $(LDFLAGS) src/start.S src/kernel.c sdk/lib/m84rt.c -o $(B)/kernel.elf
 	python3 tools/reloc.py $(B)/kernel.elf $@
 
 $(B)/apps/%.m84: sdk/examples/%.c sdk/lib/crt0.S sdk/lib/m84rt.c sdk/lib/app.ld sdk/include/minux84.h tools/reloc.py | $(B)/apps

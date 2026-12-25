@@ -1,4 +1,4 @@
-/* Minux84 0.4.1-alpha - a tiny Unix-like desktop OS for the 1984 Macintosh
+/* Minux84 0.4.2-alpha - a tiny Unix-like desktop OS for the 1984 Macintosh
  * (MC68000, 128K RAM, 400K floppy). Bare metal: the boot loader uses the ROM
  * floppy driver to load the kernel and the user's files, then the kernel
  * takes the machine over and drives the VIA, SCC and screen itself. It hands
@@ -74,7 +74,7 @@ static u32 hoststage; static u32 *stagep=&hoststage;
 #endif
 static u32 step;
 static void setstep(u32 s){ step=s; *stagep=s; }
-typedef struct { u16 what; u32 message; u32 when; short v,h; u16 mods; } Event;
+typedef struct { u16 what; u32 message; short v,h; u16 mods; } Event;
 static void sysbeep(void);
 #ifdef HOST
 #define SHIFT_DOWN 0
@@ -105,14 +105,14 @@ static void hw_poll(void){}
 static Event evq[EQN]; static int eqh, eqt;
 static void post(u16 what,u32 msg,u16 mods){
   int n=(eqt+1)%EQN; if(n==eqh) return;
-  evq[eqt].what=what; evq[eqt].message=msg; evq[eqt].when=hw_ticks;
+  evq[eqt].what=what; evq[eqt].message=msg;
   evq[eqt].h=mouse_x; evq[eqt].v=mouse_y; evq[eqt].mods=mods; eqt=n;
 }
 
 /* keyboard: M0110 protocol on the VIA shift register */
 static const char kmap[64]  = "asdfhgzxc\0vbqweryt123465=97-80]ou[ip\rlj'k;\\,/nm.\t `\b\r";
 static const char kmapS[64] = "ASDFHGZXC\0VBQWERYT!@#$^%+(&_*)}OU{IP\rLJ\"K:|<?NM>\t ~\b\r";
-static u8 kstate, klast, kpadn, kshift, kcaps, kcmd, krepc; static u32 kact, krept;
+static u8 kstate, klast, kpadn, kshift, kcaps, kcmd, kopt, krepc; static u32 kact, krept;
 static void kbd_send(u8 cmd){
   u8 acr=VIA(V_ACR)&~0x1C;            /* request to send: data line low ... */
   VIA(V_ACR)=acr; VIA(V_SR)=0;
@@ -128,7 +128,7 @@ static void kbd_key(u8 b){
   if(code==0x38){ kshift=!up; return; }
   if(code==0x39){ kcaps=!up; return; }
   if(code==0x37){ kcmd=!up; return; }
-  if(code==0x3A) return;              /* Option */
+  if(code==0x3A){ kopt=!up; return; }  /* Option */
   if(up){ krepc=0; return; }
   if(code<0x40){ c=kshift?kmapS[code]:kmap[code]; if(kcaps&&c>='a'&&c<='z') c-=32; }
   else { static const char kp[]="\0.\0*\0+\0\0\0\0\0/\r\0-\0\0=0123456789"; /* 0x40.. */
@@ -287,7 +287,29 @@ static void dchar(int bx,int y,char c,u8 xo){ if(bx<0||bx>63)return; u8 uc=c; co
   for(i=0;i<8;i++) if(y+i<H) scr[((y+i)<<6)+bx]=g[i]^xo; }
 static void dstr(int bx,int y,const char*s,u8 xo){while(*s&&bx<64)dchar(bx++,y,*s++,xo);}
 static void dctr(int y,const char*s){dstr(32-slen(s)/2,y,s,0);}
-static void sysbeep(void){ u32 i,j; for(j=0;j<2;j++){ u32*p=(u32*)scr; for(i=0;i<64*342/4;i++) p[i]=~p[i]; } }  /* visual beep */
+/* ---- sound ----
+   The sound buffer is the last 0x300 bytes of memory: 370 words, played one
+   a scan line (22,255 a second) from each vertical blank on. A sample is the
+   high byte of a word; the low byte drives the 400K drive's motor speed on a
+   128K or 512K, so it is never touched. VIA port A bits 0-2: volume; port B
+   bit 7: 0 = sound on. Volume 0: the menu bar flashes instead. */
+static u8 volume=5;
+static void tone(int hz,int ticks){
+#ifndef HOST
+  int t,i;
+  if(!volume||hz<20||hz>11000){ for(t=0;t<ticks;t++){ u32 n=hw_ticks; while(hw_ticks==n) hw_poll(); } return; }   /* silent: just wait */
+  volatile u8*sb=(u8*)(MEMTOP-0x300); u32 ph=0, st=((u32)hz<<16)/22255;
+  VIA(15)=(VIA(15)&~7)|volume;
+  for(t=0;t<=ticks;t++){ u32 n=hw_ticks; while(hw_ticks==n) hw_poll();   /* just after the blank */
+    for(i=0;i<370;i++){ sb[i<<1]=t==ticks?0x80:(ph&0x8000)?0xC0:0x40; ph+=st; }
+    if(!t) VIA(0)&=~0x80; }                                            /* on once the wave is there */
+  VIA(0)|=0x80;
+#else
+  (void)hz; (void)ticks;
+#endif
+}
+static void sysbeep(void){
+  if(volume) tone(740,9); else { inv(0,0,W,19); tone(0,6); inv(0,0,W,19); } }   /* volume 0: the menu bar flashes */
 static void dim(int bx,int y,int n){ int r,b; for(r=0;r<8;r++){u8 m=((y+r)&1)?0xAA:0x55; for(b=bx;b<bx+n&&b<64;b++) scr[((y+r)<<6)+b]&=m;} }
 /* gray out a pixel rectangle: keep every other pixel (disabled items) */
 static void dimr(int x0,int y0,int x1,int y1){
@@ -326,7 +348,8 @@ static const u16 wdata[16]={0,0x7FFE,0x4002,0x2004,0x2FF4,0x17E8,0x0BD0,0x05A0,0
 static const u16 wmask[16]={0,0x7FFE,0x7FFE,0x3FFC,0x3FFC,0x1FF8,0x0FF0,0x07E0,0x03C0,0x07E0,0x0FF0,0x1FF8,0x3FFC,0x7FFE,0x7FFE,0};
 static const u16 *cdata=adata, *cmask=amask;
 static u8 under[16][3]; static int mshown, mx, my;
-static void mshow(void){ if(mshown)return; mx=MOUSEH; my=MOUSEV; if(mx<0)mx=0; if(my<0)my=0; if(mx>W-1)mx=W-1; if(my>H-1)my=H-1;
+static int cur_off;                  /* an app hid the pointer */
+static void mshow(void){ if(mshown||cur_off)return; mx=MOUSEH; my=MOUSEV; if(mx<0)mx=0; if(my<0)my=0; if(mx>W-1)mx=W-1; if(my>H-1)my=H-1;
   int r,k,b=mx>>3,s=mx&7;
   for(r=0;r<16&&my+r<H;r++){ u8*row=scr+((my+r)<<6); u32 m=((u32)cmask[r]<<8)>>s, d=((u32)cdata[r]<<8)>>s;
     for(k=0;k<3&&b+k<64;k++){ int sh=16-8*k; u8 mb=m>>sh, db=d>>sh; under[r][k]=row[b+k]; row[b+k]=(row[b+k]&~mb)|db; } }
@@ -382,7 +405,7 @@ static void kputpad(u32 v,int w){ char b[12]; int k=0; do{b[k++]='0'+v%10;v/=10;
 #define NN 48
 struct node { u32 mtime; char name[16]; short parent; u8 used, kind; u16 size, off; };   /* 28 bytes */
 enum { K_FILE, K_DIR, K_APP };          /* an app's node: size = its size on disk, off = its number */
-struct fshead { char magic[6]; u16 top; u8 deskpat, spare; u16 spare2; u32 spare3; };
+struct fshead { char magic[6]; u16 top; u8 deskpat, vol; u16 spare2; u32 spare3; };   /* vol: volume+1, 0 = not set */
 static struct fshead *fsh; static struct node *fs; static char *pool; static int pool_max, fs_dirty;
 #define isdir(i) (fs[i].kind==K_DIR)
 static int cwd, appsdir, trashdir;
@@ -501,7 +524,7 @@ static void a_frame(int x0,int y0,int x1,int y1){mhide();frame(x0,y0,x1,y1);}
 static void a_text(int c,int y,const char*s){mhide();dstr(c,y,s,0);}
 static unsigned long a_ticks(void){hw_poll();return TICKS;}
 static void a_mouse(int*x,int*y){ hw_poll(); if(MOUSEH!=mx||MOUSEV!=my) mhide(); mshow(); *x=MOUSEH; *y=MOUSEV; }
-static int  a_button(void){return button_down();}
+static int  a_button(void){ hw_poll(); return button_down(); }   /* keeps counting the mouse's steps while an app waits */
 static int  a_fread(const char*p,char*b,int m){int f=resolve(p); if(f<0||fs[f].kind!=K_FILE)return -1; int n=fs[f].size<m?fs[f].size:m; memcpy(b,fdata(f),n); return n;}
 static int  a_fwrite(const char*p,const char*b,int n){int f=fs_create(p); if(f<0)return -1; return fs_set(f,b,n)?n:-1;}
 static unsigned char *a_screen(void){mhide();return scr;}
@@ -531,6 +554,14 @@ static int  a_shell(const char*cmd){ char l[64]; scpy(l,cmd,64); exec(l); return
 static void a_busy(int on){ wait_cursor(on); }
 static void a_menubar(const char*const*titles,const char*const*const*items);
 static int a_menuselect(int x,int y);
+static void a_cursor(int show){ if(show){ cur_off=0; mshow(); } else { mhide(); cur_off=1; } }
+static int  a_mods(void){
+#ifdef HOST
+  return 0;
+#else
+  return kshift|(kcmd<<1)|(kopt<<2)|(kcaps<<3);
+#endif
+}
 /* the modem port (SCC channel A), polled: 8 data bits, 1 stop, no parity.
    The mouse uses the DCD pins only, so it keeps working. */
 #ifdef HOST
@@ -554,7 +585,7 @@ const struct m84_api m84_api_table = { M84_MAGIC, M84_API_VERSION, 0,
   a_fill,a_invert,a_frame,a_text,a_ticks,a_mouse,a_button,a_fread,a_fwrite,
   sysbeep,a_screen,a_redraw,a_random,
   a_pollkey2,bbreak,a_text2,a_textwidth,a_alert,ask_box,save_data,a_fread_at,a_fappend,a_shell,a_busy,
-  a_menubar,a_menuselect,a_ser_open,a_ser_put,a_ser_get };
+  a_menubar,a_menuselect,a_ser_open,a_ser_put,a_ser_get,tone,a_cursor,a_mods };
 
 static int ac; static char *av[10];
 static int app_running; static u32 app_mem;
@@ -578,7 +609,7 @@ static int run_app(const char*name){
   for(k=0;k<nrel;k++){ const u8*e=base+img+2*k; u32 o=((u32)e[0]<<9)|((u32)e[1]<<1); *(u32*)(base+o)+=(u32)base; }
   term_home(); mhide(); tcursor(0);
   typedef int (*entry_t)(const struct m84_api*,int,char**);
-  app_mem=mem; app_running=1; ((entry_t)base)(&m84_api_table,ac,av); app_running=0; finder_menus();
+  app_mem=mem; app_running=1; ((entry_t)base)(&m84_api_table,ac,av); app_running=0; cur_off=0; finder_menus();
   redraw_all();
 #endif
   return 1;
@@ -603,15 +634,11 @@ static int next_event(Event*e){
 
 /* ---------------- shell ---------------- */
 static const char *bootmsg[]={
-  "Minux84 version 0.4.1-alpha (m68k-gcc) #1",
-  "CPU: Motorola MC68000 @ 7.83 MHz, no MMU",
-  "Machine: Apple Macintosh (128K/512K/Plus)",
-  "Console: 512x342 1bpp framebuffer",
-  "fd0: 400K floppy via the ROM .Sony driver",
-  "VFS: mounted root (m84fs, 12K) on /",
-  "via6522: keyboard and mouse online",
-  "sdk: apps load from fd0 on demand, API v1",
-  "init: starting desktop84 and ksh84",0};
+  "Minux84 0.4.2-alpha on a Motorola 68000",
+  "fd0: 400K floppy through the ROM driver",
+  "m84fs: your files, 12K, from fd0",
+  "keyboard, mouse, sound, modem port: ready",
+  "desktop84 and ksh84 started",0};
 static void err(const char*c,const char*a,const char*m){kputs(c);kputs(": ");if(a){kputs(a);kputs(": ");}kputs(m);kputc('\n');}
 /* "YYYY-MM-DD HH:MM:SS" for a Mac time (seconds since 1904) */
 static void d2(char*p,u32 v){ p[0]='0'+v/10%10; p[1]='0'+v%10; }
@@ -639,7 +666,7 @@ static void do_ls(int lng,const char*p){
 static void rm_rec(int n){int i;for(i=1;i<NN;i++)if(fs[i].used&&fs[i].parent==n)rm_rec(i);fs_free(n);}
 static void neofetch(void){
   static const char *logo[]={"  _______  "," | _____ | "," ||>_   || "," ||     || "," ||_____|| "," |   ==  | "," |_______| ","  |_____|  "};
-  static const char *k[]={"user@minux84","------------","OS: Minux84 0.4.1-alpha","Host: Macintosh 128K/512K","CPU: MC68000 7.83 MHz","Display: 512x342 1-bit","Shell: ksh84 + BASIC",0};
+  static const char *k[]={"user@minux84","------------","OS: Minux84 0.4.2-alpha","Host: Macintosh 128K/512K","CPU: MC68000 7.83 MHz","Display: 512x342 1-bit","Shell: ksh84 + BASIC",0};
   int i; for(i=0;i<8;i++){ kputs(logo[i]); kputc(' '); if(k[i])kputs(k[i]); else { kputs("Memory: "); kputn(MEMTOP/1024); kputs("K"); } kputc('\n'); }
 }
 static int save_before_leaving(void);
@@ -659,12 +686,13 @@ static void help(void){
         " dmesg neofetch history about sync\n"
         " reboot shutdown help\n"
         "Apps in /apps run by name: basic [file],\n"
-        " paint, cad, cad3d [file], web, hello.\n"
+        " paint, cad, cad3d [file], web, bricks,\n"
+        " mines, hello.\n"
         "Redirect: cmd > file   cmd >> file\n");
 }
-static char hist[8][64]; static int nhist;
+static char hist[8][48]; static int nhist;
 static void exec(char*line){
-  if(*line){ if(nhist==8){int i;for(i=0;i<7;i++)scpy(hist[i],hist[i+1],64);nhist=7;} scpy(hist[nhist++],line,64); }
+  if(*line){ if(nhist==8){int i;for(i=0;i<7;i++)scpy(hist[i],hist[i+1],48);nhist=7;} scpy(hist[nhist++],line,48); }
   ac=0; char*p=line; while(*p&&ac<10){ while(*p==' ')*p++=0; if(!*p)break; av[ac++]=p; while(*p&&*p!=' ')p++; }
   if(!ac) return;
   int i; for(i=0;i<ac;i++) if(!scmp(av[i],">")||!scmp(av[i],">>")){
@@ -705,7 +733,7 @@ static void exec(char*line){
     else { if(isdir(s)){err("cp",av[1],"Is a directory");return;} int n2=fs_new(d,nm,K_FILE); if(n2<0){err("cp",0,"No space left on device");return;}
       if(!fs_ins(n2,0,fdata(s),fs[s].size)){ fs_free(n2); err("cp",0,"Disk full"); } } }
   else if(!scmp(c,"clear")) { if(outfile<0) tclear(); }
-  else if(!scmp(c,"uname")){ kputs(ac>1&&!scmp(av[1],"-a")?"Minux84 minux84 0.4.1-alpha #1 m68000 Macintosh\n":"Minux84\n"); }
+  else if(!scmp(c,"uname")){ kputs(ac>1&&!scmp(av[1],"-a")?"Minux84 minux84 0.4.2-alpha #1 m68000 Macintosh\n":"Minux84\n"); }
   else if(!scmp(c,"whoami")) kputs("user\n");
   else if(!scmp(c,"hostname")) kputs("minux84\n");
   else if(!scmp(c,"date")) date_print();
@@ -921,12 +949,14 @@ static void draw_puzzle(struct win*w){ int k,ok=1;
     char t[4]; num_str(v,t); pctr(FS,x+12,y+6,t); }
   scpy(w->title,ok&&!w->t[15]?"Solved!":"Puzzle",16); }
 
-/* Control Panel: the desktop pattern */
+/* Control Panel: the desktop pattern and the speaker's volume */
 static void draw_ctrl(struct win*w){ int k;
   ptext(FS,w->x0+16,w->y0+24,"Desktop pattern",W,0);
   for(k=0;k<4;k++){ int x=w->x0+16+k*44, y=w->y0+42; rect(x,y,x+32,y+24,desk_pats[k]); frame(x,y,x+32,y+24);
     if(k==desk_pat){ frame(x-3,y-3,x+35,y+27); frame(x-2,y-2,x+34,y+26); } }
-  ptext(FSM,w->x0+16,w->y0+74,"Click a pattern to use it.",W,0); }
+  ptext(FS,w->x0+16,w->y0+78,"Speaker volume",W,0);
+  for(k=0;k<8;k++){ int x=w->x0+16+k*22, y=w->y0+120; rect(x,y-4-k*3,x+14,y,k<=volume&&volume?P_BLACK:P_WHITE); frame(x,y-4-k*3,x+14,y); }
+  ptext(FSM,w->x0+16,w->y0+124,volume?"Click a bar; 0 flashes the menu bar.":"0: the menu bar flashes.",W,0); }
 
 static void draw_term_win(struct win*w){
   tbx=w->x0/8+1; tty=w->y0+22; tdraw(); vscroll(w,0,0); }
@@ -1017,7 +1047,7 @@ static void open_da(int kind){
   int i=find_win(kind,-1); if(i>=0){ win_raise(i); return; }
   static const char*t[]={0,0,0,0,"Calculator","Alarm Clock","Puzzle","Control Panel"};
   /* size and home position of each desk accessory: x, y, width, height */
-  static const short sz[][4]={{0},{0},{0},{0},{320,30,112,138},{40,250,120,50},{176,150,112,128},{24,30,208,92}};
+  static const short sz[][4]={{0},{0},{0},{0},{320,30,112,138},{40,250,120,50},{176,150,112,128},{24,30,208,140}};
   i=win_open(kind,sz[kind][0],sz[kind][1],sz[kind][2],sz[kind][3],t[kind]); if(i<0) return;
   if(kind==WK_PUZZLE){ int k,c; for(k=0;k<15;k++) wins[i].t[k]=k+1; wins[i].t[15]=0;
     for(k=0;k<300;k++){ c=rnd()%16; puzzle_move(&wins[i],c); } }
@@ -1029,10 +1059,14 @@ static int notepad_node(void){ int f=resolve("/home/user/notepad.txt"); if(f<0) 
    unless an app runs, then the part after the app. If it does not fit, the
    area is left white afterwards (the app redraws). */
 static int sx0,sy0,sbw,sh,s_ok;
-static u8 *save_buf(int*room){ u32 o=app_running?((app_mem+3)&~3):0; *room=0x4000-(int)o; return APPAREA+o; }
-static void save_rect(int bx,int y,int bw,int h){ int r,room; u8*sv=save_buf(&room); sx0=bx;sy0=y;sbw=bw;sh=h; s_ok=bw*h<=room;
+/* ... and when the app leaves too little room, in the free end of the
+   files' pool: nothing writes files while a menu or dialog is up. */
+static u8 *save_buf(int*room,int need){ u32 o=app_running?((app_mem+3)&~3):0; *room=0x4000-(int)o;
+  if(*room>=need||!app_running) return APPAREA+o;
+  *room=pool_max-fsh->top; return (u8*)pool+fsh->top; }
+static void save_rect(int bx,int y,int bw,int h){ int r,room; u8*sv=save_buf(&room,bw*h); sx0=bx;sy0=y;sbw=bw;sh=h; s_ok=bw*h<=room;
   if(s_ok) for(r=0;r<h;r++) memcpy(sv+r*bw,scr+((y+r)<<6)+bx,bw); }
-static void restore_rect(void){ int r,room; u8*sv=save_buf(&room);
+static void restore_rect(void){ int r,room; u8*sv=save_buf(&room,sbw*sh);
   for(r=0;r<sh;r++){ u8*d=scr+((sy0+r)<<6)+sx0; if(s_ok) memcpy(d,sv+r*sbw,sbw); else memset(d,0,sbw); } }
 static void wait_click(void){
 #ifndef HOST
@@ -1057,7 +1091,7 @@ static void about(void){
   mhide(); tcursor(0);
   int x0=128,y=92,x1=384; box(x0,y,x1,y+124);
   draw_logo32(x0/8+2,y+14,1);
-  ptext(FS,x0+64,y+16,"Minux84",W,0); ptext(FSM,x0+64+ptw(FS,"Minux84 "),y+18,"version 0.4.1-alpha",W,0);
+  ptext(FS,x0+64,y+16,"Minux84",W,0); ptext(FSM,x0+64+ptw(FS,"Minux84 "),y+18,"version 0.4.2-alpha",W,0);
   ptext(FSM,x0+64,y+34,"A little Unix for the 1984 Macintosh:",W,0);
   ptext(FSM,x0+64,y+46,"128K of memory, a 400K disk.",W,0);
   ptext(FSM,x0+16,y+64,"Your files are kept on the disk; choose",W,0);
@@ -1357,7 +1391,9 @@ static void content_click(int i,int x,int y){
   if(w->kind==WK_TEXT){ text_click(i,x,y); return; }
   if(w->kind==WK_CALC){ int c=(x-(w->x0+8))/24, r=(y-(w->y0+50))/20; if(x>=w->x0+8&&c<4&&y>=w->y0+50&&r<4){ calc_key(w,calc_keys[r*4+c]); content_refresh(i); } return; }
   if(w->kind==WK_PUZZLE){ int c=(x-(w->x0+8))/24, r=(y-(w->y0+24))/24; if(x>=w->x0+8&&c<4&&y>=w->y0+24&&r<4){ puzzle_move(w,r*4+c); redraw_all(); } return; }
-  if(w->kind==WK_CTRL){ int k=(x-(w->x0+16))/44; if(x>=w->x0+16&&k<4&&y>=w->y0+42&&y<w->y0+66){ desk_pat=k; fsh->deskpat=k; fs_dirty=1; redraw_all(); } return; } }
+  if(w->kind==WK_CTRL){ int k=(x-(w->x0+16))/44; if(x>=w->x0+16&&k<4&&y>=w->y0+42&&y<w->y0+66){ desk_pat=k; fsh->deskpat=k; fs_dirty=1; redraw_all(); }
+    k=(x-(w->x0+16))/22; if(x>=w->x0+16&&k<8&&y>=w->y0+94&&y<w->y0+121){ volume=k; fsh->vol=k+1; fs_dirty=1; content_refresh(i); mshow(); sysbeep(); }
+    return; } }
 static void click(int x,int y){
   if(ren_node>=0) rename_done();
   if(y<20){ int m=title_at(x); if(m>=0) do_menu(m); return; }
@@ -1415,7 +1451,8 @@ static void delay(int t){ u32 e=TICKS+t; while(TICKS<e) hw_poll(); }
 static void splash(void){
   rect(0,0,W,H,P_GRAY); corners();
   rect(160,140,352,188,P_WHITE); frame(160,140,352,188); frame(163,143,349,185);
-  pctr(FS,256,150,"Welcome to Minux84"); pctr(FSM,256,168,"version 0.4.1-alpha"); delay(60);
+  pctr(FS,256,150,"Welcome to Minux84"); pctr(FSM,256,168,"version 0.4.2-alpha");
+  if(volume){ tone(523,5); tone(659,5); tone(784,12); } delay(30);
 }
 static char line[64];
 int main(void){
@@ -1432,8 +1469,9 @@ int main(void){
   atexit(host_shot); if(getenv("M84MOUSE")){ hmh=atoi(getenv("M84MOUSE")); hmv=hmh/2; }
 #endif
   finder_menus();
-  setstep(0x4003); splash(); setstep(0x4004); fs_mount(); apps_init(); desk_pat=fsh->deskpat&3;
+  setstep(0x4003); fs_mount(); apps_init(); desk_pat=fsh->deskpat&3; if(fsh->vol) volume=(fsh->vol-1)&7;
+  setstep(0x4004); splash();
   setstep(0x4005); term_win=win_open(WK_TERM,24,32,415,261,"Terminal"); redraw_all(); setstep(0x4006);
-  kputs("Minux84 0.4.1-alpha  tty1\nWelcome! Type 'help' for a list of commands.\n\n");
+  kputs("Minux84 0.4.2-alpha  tty1\nWelcome! Type 'help' for a list of commands.\n\n");
   for(;;){ prompt(); readline(line,64); exec(line); }
 }

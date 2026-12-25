@@ -1,7 +1,7 @@
 /* paint.c - Paint: draw pictures with the mouse.
  *     paint [picture.pnt]
  * Tools (left): pencil, brush, eraser, spray can, line, paint bucket,
- * rectangle, filled rectangle, oval, filled oval. The pattern (bottom)
+ * rectangle, filled rectangle, oval, filled oval, text. The pattern (bottom)
  * is used by the brush, the spray, the bucket and the filled shapes.
  * File: New, Open, Save, Save As, Quit. Edit: Undo (one step), Erase All.
  * A picture file: "M84P", width and height (16-bit), then each row packed
@@ -19,7 +19,7 @@ static unsigned char undo[RB*CH];  /* the canvas before the last change */
 static int tool, pat=1, dirty, can_undo;
 static char fname[48];
 
-static const unsigned short ticon[10][16]={
+static const unsigned short ticon[11][16]={
   {0x0006,0x0009,0x0016,0x002C,0x0058,0x00B0,0x0160,0x02C0,0x0580,0x0B00,0x1600,0x1C00,0x3800,0x3000,0x4000,0x0000}, /* pencil */
   {0x0038,0x007C,0x00FC,0x01F8,0x01F0,0x02E0,0x0500,0x0A00,0x1400,0x2800,0x7000,0xF000,0xE000,0xC000,0x0000,0x0000}, /* brush */
   {0x0000,0x01FE,0x0206,0x040A,0x0812,0x1024,0x2048,0x7F90,0x40A0,0x40C0,0x7F80,0x0000,0x0000,0x0000,0x0000,0x0000}, /* eraser */
@@ -30,6 +30,7 @@ static const unsigned short ticon[10][16]={
   {0x0000,0xFFFE,0xAAAA,0xD556,0xAAAA,0xD556,0xAAAA,0xD556,0xAAAA,0xD556,0xAAAA,0xFFFE,0x0000,0x0000,0x0000,0x0000}, /* frect */
   {0x0000,0x07C0,0x1830,0x2008,0x4004,0x8002,0x8002,0x8002,0x4004,0x2008,0x1830,0x07C0,0x0000,0x0000,0x0000,0x0000}, /* oval */
   {0x0000,0x07C0,0x1AB0,0x2AA8,0x6AAC,0xAAAA,0xD556,0xAAAA,0x6AAC,0x2AA8,0x1AB0,0x07C0,0x0000,0x0000,0x0000,0x0000}, /* foval */
+  {0x0000,0x0180,0x0180,0x03C0,0x0240,0x0660,0x0420,0x0C30,0x0FF0,0x1818,0x1008,0x300C,0x781E,0x0000,0x0000,0x0000}, /* text */
 };
 static const unsigned char pats[12][8]={
   {0,0,0,0,0,0,0,0},{255,255,255,255,255,255,255,255},
@@ -89,7 +90,7 @@ static void bucket(int x,int y){
 
 /* ---- the screen around the canvas ---- */
 static void icon16(int x,int y,const unsigned short*d,int inv){ int r,c; for(r=0;r<16;r++) for(c=0;c<16;c++){ int on=(d[r]>>(15-c))&1; unsigned char*p=scr+(y+r)*64+((x+c)>>3), m=0x80>>((x+c)&7); if(on^inv)*p|=m; else *p&=~m; } }
-static void tools(void){ int k; for(k=0;k<10;k++){ int x=24+(k&1)*30, y=CY+(k>>1)*30;
+static void tools(void){ int k; for(k=0;k<11;k++){ int x=24+(k&1)*30, y=CY+(k>>1)*30;
     os->fill(x,y,x+30,y+30,M84_WHITE); os->frame(x,y,x+31,y+31); if(k==tool) os->invert(x+1,y+1,x+30,y+30);
     scr=os->screen(); icon16(x+7,y+7,ticon[k],k==tool); } }
 static void patbox(int x0,int y0,int x1,int y1,int p){ int r,c; for(r=y0;r<y1;r++) for(c=x0;c<x1;c++){ unsigned char*q=scr+r*64+(c>>3),m=0x80>>(c&7); if(pats[p][r&7]&m)*q|=m; else *q&=~m; } }
@@ -166,6 +167,13 @@ static void stroke(int x,int y){
   scr=os->screen(); canvas_copy(1); can_undo=1; dirty=1;
   if(tool==0) pen_on=!pget(x,y);
   if(tool==5){ bucket(x,y); while(os->button()) os->mouse(&nx,&ny); return; }
+  if(tool==10){ static char t[40]; int w;                /* text, in the system font, where you clicked */
+    while(os->button()) os->mouse(&nx,&ny);
+    if(os->ask("Type the text:",t,40)&&t[0]){ screen_all(1); scr=os->screen();
+      w=os->textwidth(t,M84_FONT_SYSTEM); if(x+w>CX+CW-2) x=CX+CW-2-w; if(x<CX+1) x=CX+1; y-=6; if(y<CY+1) y=CY+1; if(y>CY+CH-14) y=CY+CH-14;
+      os->text2(x,y,t,M84_FONT_SYSTEM,0); }
+    else { screen_all(1); can_undo=0; }
+    return; }
   for(;;){ scr=os->screen();
     if(tool==0) line(ox,oy,x,y,pen); else if(tool==1) line(ox,oy,x,y,dot); else if(tool==2) line(ox,oy,x,y,erase);
     else if(tool==3){ int k; for(k=0;k<6;k++){ int dx=os->random(17)-8, dy=os->random(17)-8; if(dx*dx+dy*dy<=64) ppat(x+dx,y+dy); } }
@@ -196,7 +204,7 @@ int main(const m84_api *api,int argc,char**argv){
     os->mouse(&x,&y);
     if(!os->button()) continue;
     if(y<20){ int r=os->menuselect(x,y); if(r>=0&&!command(r>>8,r&255)) break; continue; }
-    if(x>=24&&x<84&&y>=CY&&y<CY+150){ tool=((y-CY)/30)*2+(x-24)/30; scr=os->screen(); tools(); }
+    if(x>=24&&x<84&&y>=CY&&y<CY+180){ int t=((y-CY)/30)*2+(x-24)/30; if(t<11){ tool=t; scr=os->screen(); tools(); } }
     else if(y>=CY+CH+14&&y<CY+CH+35&&x>=CX&&x<CX+12*27){ pat=(x-CX)/27; scr=os->screen(); patterns(); }
     else if(inside(x,y)){ stroke(x,y); continue; }
     while(os->button()) os->mouse(&x,&y);

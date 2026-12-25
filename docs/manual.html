@@ -111,7 +111,7 @@ pre{margin:.3em 0 1em;line-height:1.35;white-space:pre-wrap;overflow-wrap:anywhe
   <canvas class="logo" id="coverlogo" width="32" height="32" role="img" aria-label="Minux84 logo: a compact computer with a prompt on its screen"></canvas>
   <h1>Getting Started<br>With Minux84</h1>
   <div class="big" aria-hidden="true">Getting Started</div>
-  <div class="ver">Version 0.4.1-alpha</div>
+  <div class="ver">Version 0.4.2-alpha</div>
 </section>
 
 <!-- about this book -->
@@ -149,12 +149,15 @@ pre{margin:.3em 0 1em;line-height:1.35;white-space:pre-wrap;overflow-wrap:anywhe
     <div><div class="ttl"><a href="#web">Read the Web</a></div>
       <ul><li>Joining the Macintosh to a computer</li><li>Going from page to page</li></ul></div>
     <div class="lbl">Chapter 6</div>
+    <div><div class="ttl"><a href="#games">Play a Game</a></div>
+      <ul><li>Bricks</li><li>Mines</li><li>Sound and volume</li></ul></div>
+    <div class="lbl">Chapter 7</div>
     <div><div class="ttl"><a href="#ch2">Work in the Terminal</a></div>
       <ul><li>Typing a command</li><li>Files and folders</li><li>Saving what a command prints</li><li>Commands at a glance</li></ul></div>
-    <div class="lbl">Chapter 7</div>
+    <div class="lbl">Chapter 8</div>
     <div><div class="ttl"><a href="#ch3">Program in BASIC</a></div>
       <ul><li>Running a program</li><li>Writing a program</li><li>Saving your program</li><li>BASIC at a glance</li></ul></div>
-    <div class="lbl">Chapter 8</div>
+    <div class="lbl">Chapter 9</div>
     <div><div class="ttl"><a href="#ch4">Write Your Own Programs</a></div>
       <ul><li>Before you begin</li><li>Building the examples</li><li>Writing a program in C</li><li>What your program can do</li></ul></div>
     <div class="lbl">Appendix</div>
@@ -170,7 +173,7 @@ pre{margin:.3em 0 1em;line-height:1.35;white-space:pre-wrap;overflow-wrap:anywhe
     <div class="head"><h1 class="display">Welcome!</h1></div>
     <div class="c2">
       <h2 class="display">What Minux84 is</h2>
-      <p>Minux84 turns a 1984 Macintosh into a small Unix-style computer with a desktop. You keep notes and pictures in files and folders, write with the mouse and the keyboard, paint, type commands in a Terminal window, write programs in BASIC, and run programs you build yourself.</p>
+      <p>Minux84 turns a 1984 Macintosh into a small Unix-style computer with a desktop. You keep notes and pictures in files and folders, write with the mouse and the keyboard, paint, type commands in a Terminal window, write programs in BASIC, play games, and run programs you build yourself.</p>
       <p>All of it starts from a single 400K disk, runs in 128K of memory, and keeps your work on that disk.</p>
     </div>
     <div class="c3">
@@ -180,6 +183,7 @@ pre{margin:.3em 0 1em;line-height:1.35;white-space:pre-wrap;overflow-wrap:anywhe
         <li>use the desktop and the mouse</li>
         <li>write, edit and save your work</li>
         <li>paint pictures and make technical drawings</li>
+        <li>read the web and play games</li>
         <li>work with commands, files and folders</li>
         <li>write and save BASIC programs</li>
         <li>build your own programs in C</li>
@@ -226,8 +230,8 @@ pre{margin:.3em 0 1em;line-height:1.35;white-space:pre-wrap;overflow-wrap:anywhe
       <h2 class="display">Making a startup disk</h2>
       <p>Download one of these files. Both hold the same disk.</p>
       <div class="dl">
-        <a href="https://github.com/quelaque/Minux84/raw/claude/modest-goldberg-2zjcpk/dist/minux84-0.4.1-alpha.dsk"><b>minux84-0.4.1-alpha.dsk</b><span>400K disk image, for emulators</span></a>
-        <a href="https://github.com/quelaque/Minux84/raw/claude/modest-goldberg-2zjcpk/dist/minux84-0.4.1-alpha.image"><b>minux84-0.4.1-alpha.image</b><span>DiskCopy 4.2 image, for a real disk</span></a>
+        <a href="https://github.com/quelaque/Minux84/raw/claude/modest-goldberg-2zjcpk/dist/minux84-0.4.2-alpha.dsk"><b>minux84-0.4.2-alpha.dsk</b><span>400K disk image, for emulators</span></a>
+        <a href="https://github.com/quelaque/Minux84/raw/claude/modest-goldberg-2zjcpk/dist/minux84-0.4.2-alpha.image"><b>minux84-0.4.2-alpha.image</b><span>DiskCopy 4.2 image, for a real disk</span></a>
       </div>
     </div>
     <div class="c3">
@@ -383,11 +387,11 @@ pre{margin:.3em 0 1em;line-height:1.35;white-space:pre-wrap;overflow-wrap:anywhe
         <dt>Note Pad</dt><dd>A page for notes, kept in <code>notepad.txt</code> in your home folder.</dd>
         <dt>Alarm Clock</dt><dd>The time and the date.</dd>
         <dt>Puzzle</dt><dd>Click a tile next to the gap to slide it. Put 1 to 15 in order.</dd>
-        <dt>Control Panel</dt><dd>Click a pattern to change the desktop.</dd>
+        <dt>Control Panel</dt><dd>Click a pattern to change the desktop, and a bar to set how loud the speaker is. At 0 the menu bar flashes instead of a beep.</dd>
       </dl>
     </div>
   </div>
-  <figure class="shot" style="margin:22px 0 0"><img src="img/das.png" width="512" height="342" alt="The desktop with the Control Panel, Calculator showing 15, the Puzzle and the Alarm Clock open"></figure>
+  <figure class="shot" style="margin:22px 0 0"><img src="img/das.png" width="512" height="342" alt="The desktop with the Control Panel (desktop patterns and the speaker volume), Calculator showing 15, the Puzzle and the Alarm Clock open"></figure>
   <hr>
   <div class="row">
     <div class="head"><h2 class="display">Windows and shortcuts</h2></div>
@@ -503,6 +507,7 @@ pre{margin:.3em 0 1em;line-height:1.35;white-space:pre-wrap;overflow-wrap:anywhe
         <dt>Paint bucket</dt><dd>Fills the white area you click in with the pattern.</dd>
         <dt>Rectangle, filled rectangle</dt><dd>Drag from one corner to the opposite corner.</dd>
         <dt>Oval, filled oval</dt><dd>Drag the box the oval should fit in.</dd>
+        <dt>Text</dt><dd>Click where the words should start, type them and click OK. They are painted in the system font and become part of the picture.</dd>
       </dl>
     </div>
   </div>
@@ -599,9 +604,57 @@ pre{margin:.3em 0 1em;line-height:1.35;white-space:pre-wrap;overflow-wrap:anywhe
   <div class="folio"><span></span><span>Read the Web</span><span>13</span></div>
 </section>
 
-<!-- chapter 6: the Terminal -->
-<section class="sheet" id="ch2" aria-label="Chapter 6">
+<!-- chapter 6: games -->
+<section class="sheet" id="games" aria-label="Chapter 6">
   <div class="tab">Chapter 6</div>
+  <div class="row">
+    <div class="head"><h1 class="display">Play a<br>Game</h1></div>
+    <div class="c2">
+      <h2 class="display">Bricks</h2>
+      <p>A wall of bricks, a ball and a paddle. Keep the ball in play and knock out every brick.</p>
+      <ol class="steps">
+        <li><b>Type <code>bricks</code> in the Terminal.</b>Or double-click it in the <i>apps</i> folder.</li>
+        <li><b>Move the mouse to move the paddle.</b>The pointer is hidden while you play.</li>
+        <li><b>Click to serve.</b>Where the ball meets the paddle sets its angle: the middle sends it straight up, the ends send it off to the side.</li>
+      </ol>
+    </div>
+    <div class="c3">
+      <p>The top rows are worth the most. You have three balls; when the wall is gone a new one comes, and the ball is faster. Pause (<kbd>⌘P</kbd>) stops the game; New Game (<kbd>⌘N</kbd>) starts again. The line at the top keeps the score and the best score since you started the game.</p>
+    </div>
+  </div>
+  <figure class="shot" style="margin:22px 0 0"><img src="img/bricks.png" width="512" height="342" alt="Bricks: a wall of six rows of bricks, one knocked out, the ball in flight and the paddle at the bottom"></figure>
+  <div class="folio"><span>14</span><span>Chapter 6: Play a Game</span><span></span></div>
+</section>
+
+<section class="sheet" aria-label="Chapter 6, Mines">
+  <div class="row" style="margin-top:0">
+    <div class="head"><h2 class="display">Mines</h2></div>
+    <div class="c2">
+      <p>Thirty mines are hidden in a field of 16 by 12 squares. Open every square that has no mine.</p>
+      <ol class="steps">
+        <li><b>Type <code>mines</code>.</b></li>
+        <li><b>Click a square to open it.</b>The first click is always safe. A number tells how many of the eight squares around it hold a mine; where there is none, the squares around open by themselves.</li>
+        <li><b>Hold down <kbd>Shift</kbd> and click to put a flag.</b>Put one on each square you're sure hides a mine; do it again to take it away.</li>
+      </ol>
+    </div>
+    <div class="c3">
+      <p>Open a mine and the game is over: click the small face above the field to play again. The Game menu also has Easy (15 mines), Medium (30) and Hard (45). The clock starts with your first click.</p>
+    </div>
+  </div>
+  <figure class="shot" style="margin:22px 0 0"><img src="img/mines.png" width="512" height="342" alt="Mines: a field of grey squares with an open area of numbered squares and two flags"></figure>
+  <hr>
+  <div class="row">
+    <div class="head"><h2 class="display">Sound and volume</h2></div>
+    <div class="two">
+      <p>Minux84 plays its sounds through the speaker inside the Macintosh: a chord when it starts up, a beep when something needs your attention, and the sounds of the games. Set how loud they are in the Control Panel (see Chapter 2). At 0 there is no sound; the menu bar flashes in place of a beep. The setting is kept on the disk with your files.</p>
+    </div>
+  </div>
+  <div class="folio"><span></span><span>Chapter 6: Play a Game</span><span>15</span></div>
+</section>
+
+<!-- chapter 7: the Terminal -->
+<section class="sheet" id="ch2" aria-label="Chapter 7">
+  <div class="tab">Chapter 7</div>
   <div class="row">
     <div class="head"><h1 class="display">Work in the<br>Terminal</h1></div>
     <div class="c2">
@@ -635,10 +688,10 @@ cat notes/todo.txt</pre>
     </div>
     <div class="c3"><figure class="shot"><img src="img/files-crop.png" width="416" height="164" alt="The Terminal after making a folder, saving a note in it and reading it back"></figure></div>
   </div>
-  <div class="folio"><span>14</span><span>Typing a command</span><span></span></div>
+  <div class="folio"><span>16</span><span>Typing a command</span><span></span></div>
 </section>
 
-<section class="sheet" aria-label="Chapter 6, commands">
+<section class="sheet" aria-label="Chapter 7, commands">
   <div class="row" style="margin-top:0">
     <div class="head"><h2 class="display">Commands at a glance</h2><p>Type <code>help</code> to see this list on the screen.</p></div>
     <div class="two">
@@ -663,12 +716,12 @@ cat notes/todo.txt</pre>
       <p style="margin-top:14px">Programs in the <code>/apps</code> folder run when you type their name: <code>basic</code>, <code>paint</code>, <code>cad</code>, <code>cad3d</code>, <code>web</code>, <code>hello</code> and <code>sketch</code> come on the disk. A program is read from the disk each time you run it, so the drive works for a moment first.</p>
     </div>
   </div>
-  <div class="folio"><span></span><span>Chapter 6: Work in the Terminal</span><span>15</span></div>
+  <div class="folio"><span></span><span>Chapter 7: Work in the Terminal</span><span>17</span></div>
 </section>
 
-<!-- chapter 6: BASIC -->
-<section class="sheet" id="ch3" aria-label="Chapter 7">
-  <div class="tab">Chapter 7</div>
+<!-- chapter 8: BASIC -->
+<section class="sheet" id="ch3" aria-label="Chapter 8">
+  <div class="tab">Chapter 8</div>
   <div class="row">
     <div class="head"><h1 class="display">Program in<br>BASIC</h1></div>
     <div class="c2">
@@ -701,10 +754,10 @@ basic guess.bas</pre>
       <p>Lines without a number run at once: <code>PRINT 7*6</code> prints 42.</p>
     </div>
   </div>
-  <div class="folio"><span>16</span><span>Running a program</span><span></span></div>
+  <div class="folio"><span>18</span><span>Running a program</span><span></span></div>
 </section>
 
-<section class="sheet" aria-label="Chapter 7, BASIC at a glance">
+<section class="sheet" aria-label="Chapter 8, BASIC at a glance">
   <div class="row" style="margin-top:0">
     <div class="head"><h2 class="display">BASIC at a glance</h2><p>Variables are the letters A to Z. Numbers have up to three decimals. Put several statements on one line with colons between them.</p></div>
     <div class="two">
@@ -718,18 +771,20 @@ basic guess.bas</pre>
         <dt>RND(1), RND(n)</dt><dd>A fraction from 0 to 0.999; a whole number from 0 to n&minus;1</dd>
         <dt>INT(x), ABS(x)</dt><dd>The whole number at or below x; x without its sign</dd>
         <dt>PRINT CHR$(n)</dt><dd>The character with code n; 205 and 206 are diagonal lines. Try <code>basic maze.bas</code>.</dd>
-        <dt>CLS, BEEP, REM, END</dt><dd>Clears the window, flashes the screen, a remark, the end</dd>
+        <dt>CLS, BEEP, REM, END</dt><dd>Clears the window, beeps, a remark, the end</dd>
+        <dt>PSET x,y &nbsp;LINE x1,y1,x2,y2</dt><dd>A dot; a line, in the Terminal window (x from 0 to 383, y from 0 to 233). Try <code>basic art.bas</code>.</dd>
+        <dt>CIRCLE x,y,r &nbsp;SOUND hz,t</dt><dd>A circle; a note of hz vibrations a second for t sixtieths of a second. Try <code>basic music.bas</code>.</dd>
         <dt>NEW, LIST, RUN [n]</dt><dd>Clears, shows, runs the program (from line n); <code>GOTO n</code> typed alone runs it too</dd>
         <dt>SAVE, LOAD, FILES, BYE</dt><dd>Saves, loads, lists files, leaves BASIC</dd>
       </dl>
     </div>
   </div>
-  <div class="folio"><span></span><span>Chapter 7: Program in BASIC</span><span>17</span></div>
+  <div class="folio"><span></span><span>Chapter 8: Program in BASIC</span><span>19</span></div>
 </section>
 
-<!-- chapter 7: programming -->
-<section class="sheet" id="ch4" aria-label="Chapter 8">
-  <div class="tab">Chapter 8</div>
+<!-- chapter 9: programming -->
+<section class="sheet" id="ch4" aria-label="Chapter 9">
+  <div class="tab">Chapter 9</div>
   <div class="row">
     <div class="head"><h1 class="display">Write Your<br>Own Programs</h1></div>
     <div class="c2">
@@ -740,7 +795,7 @@ basic guess.bas</pre>
         <li>Python 3</li>
       </ul>
       <div class="dl">
-        <a href="https://github.com/quelaque/Minux84/raw/claude/modest-goldberg-2zjcpk/dist/minux84-sdk-0.4.1-alpha.zip"><b>minux84-sdk-0.4.1-alpha.zip</b><span>Header, libraries, examples and disk tools</span></a>
+        <a href="https://github.com/quelaque/Minux84/raw/claude/modest-goldberg-2zjcpk/dist/minux84-sdk-0.4.2-alpha.zip"><b>minux84-sdk-0.4.2-alpha.zip</b><span>Header, libraries, examples and disk tools</span></a>
       </div>
     </div>
     <div class="c3">
@@ -771,10 +826,10 @@ int main(const m84_api *os,
       <p>A program can be up to 16K, code and data together. The file name is the command name. Paint, CAD, CAD 3D and BASIC are built this way; their source is in the SDK's <code>examples</code> folder.</p>
     </div>
   </div>
-  <div class="folio"><span>18</span><span>Before you begin</span><span></span></div>
+  <div class="folio"><span>20</span><span>Before you begin</span><span></span></div>
 </section>
 
-<section class="sheet" aria-label="Chapter 8, what your program can do">
+<section class="sheet" aria-label="Chapter 9, what your program can do">
   <div class="row" style="margin-top:0">
     <div class="head"><h2 class="display">What your program can do</h2><p>The SDK's README lists every call with its arguments.</p></div>
     <div class="two">
@@ -785,7 +840,7 @@ int main(const m84_api *os,
         <dt>fill, invert, frame</dt><dd>Draws rectangles in white, black or grey</dd>
         <dt>text</dt><dd>Draws text anywhere on the screen</dd>
         <dt>mouse, button</dt><dd>Where the pointer is; whether the button is down</dd>
-        <dt>ticks, random, beep</dt><dd>A clock in 1/60 s; a random number; a screen flash</dd>
+        <dt>ticks, random, beep</dt><dd>A clock in 1/60 s; a random number; the beep</dd>
         <dt>fread, fwrite, fread_at, fappend</dt><dd>Reads and writes files, whole or in pieces</dd>
         <dt>sync</dt><dd>Saves the files on the disk</dd>
         <dt>screen, redraw</dt><dd>The screen's memory; repaints the desktop</dd>
@@ -793,10 +848,12 @@ int main(const m84_api *os,
         <dt>alert, ask</dt><dd>An alert box; a box that asks for a name</dd>
         <dt>menubar, menuselect</dt><dd>Your program's own menus</dd>
         <dt>pollkey2, brk, busy</dt><dd>Keys with <kbd>⌘</kbd>; <kbd>⌘.</kbd> to stop; the hourglass</dd>
+        <dt>ser_open, ser_put, ser_get</dt><dd>The modem port</dd>
+        <dt>sound, cursor, mods</dt><dd>A note; hides the pointer (for games); <kbd>Shift</kbd>, <kbd>⌘</kbd>, <kbd>Option</kbd> held down</dd>
       </dl>
     </div>
   </div>
-  <div class="folio"><span></span><span>Chapter 8: Write Your Own Programs</span><span>19</span></div>
+  <div class="folio"><span></span><span>Chapter 9: Write Your Own Programs</span><span>21</span></div>
 </section>
 
 <!-- appendix -->
@@ -841,7 +898,8 @@ int main(const m84_api *os,
       <dl class="terms">
         <dt>Disk</dt><dd>One 400K disk</dd>
         <dt>Screen</dt><dd>512 × 342, black and white</dd>
-        <dt>System</dt><dd>44K of code, 47K in memory</dd>
+        <dt>System</dt><dd>45K of code, 48K in memory</dd>
+        <dt>Sound</dt><dd>The built-in speaker, 22 kHz</dd>
         <dt>Your files</dt><dd>12K on the disk, up to 48</dd>
       </dl>
     </div>
@@ -850,7 +908,7 @@ int main(const m84_api *os,
     <div class="head"></div>
     <div class="two"><h2 class="display" style="margin-top:20px">Congratulations!</h2><p>You've finished this book. The README and the SDK's README on the source page have the details.</p></div>
   </div>
-  <div class="folio"><span>20</span><span>If Something Goes Wrong</span><span></span></div>
+  <div class="folio"><span>22</span><span>If Something Goes Wrong</span><span></span></div>
 </section>
 
 <!-- back -->

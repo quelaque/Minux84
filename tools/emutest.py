@@ -27,7 +27,8 @@ usage: emutest.py disk.dsk out.png [--mem 128|512|4096] [--keys "ls\\n..."]
   keys: text to type; "\\n" is Return. "@x,y>x2,y2;" moves the mouse to x,y,
   presses the button, drags to x2,y2 and releases; ending in "^" instead of
   ";" keeps the button down (to capture an open menu); "@x,y." just moves.
-  "\u2318x" types x with the Command key held; "~" waits about a second.
+  "\u2318x" types x with the Command key held; "\u21e7@x,y;" clicks with Shift
+  held; "~" waits about a second.
   --modem CMD joins a program to the modem port (see tools/m84proxy.py)."""
 import argparse, re, struct, sys
 from unicorn import (Uc, UC_ARCH_M68K, UC_MODE_BIG_ENDIAN, UC_HOOK_INTR, UcError,
@@ -43,6 +44,7 @@ ap.add_argument("--fast", action="store_true", help="skip the odd-address check"
 ap.add_argument("--elf", default="build/kernel.elf", help="kernel ELF, to check the kernel's own mouse position")
 ap.add_argument("--wait", type=int, default=300,
                 help="slices (about 1/60 s each) after start before typing: the start-up screen")
+ap.add_argument("--settle", type=int, default=300, help="slices to run after the last input before the screenshot")
 ap.add_argument("--dump", default="", help="kernel symbols to print at the end, e.g. nwz,wz:8")
 ap.add_argument("--trace", default="", help="kernel functions to log with their first stack arguments, e.g. menu_action,click")
 ap.add_argument("--modem", default="", help="a command joined to the modem port (SCC channel A) at 19200 baud, e.g. the web helper with --stdio")
@@ -56,7 +58,7 @@ disk = bytearray(open(a.disk, "rb").read())
 # ---- input script ---------------------------------------------------------
 KMAP = "asdfhgzxc\0vbqweryt123465=97-80]ou[ip\rlj'k;\\,/nm.\t `\b"
 KMAPS = "ASDFHGZXC\0VBQWERYT!@#$^%+(&_*)}OU{IP\rLJ\"K:|<?NM>\t ~\b"
-script = []
+script = []; shift_click = False
 for tok in re.split(r"(@\d+,\d+(?:>\d+,\d+)?[;^.])", a.keys.encode("latin-1", "backslashreplace").decode("unicode_escape")):
     m = re.match(r"@(\d+),(\d+)(?:>(\d+),(\d+))?([;^.])", tok)
     if m and m[5] == ".":                                   # "@x,y." only moves the mouse
@@ -65,11 +67,14 @@ for tok in re.split(r"(@\d+,\d+(?:>\d+,\d+)?[;^.])", a.keys.encode("latin-1", "b
         x, y = int(m[1]), int(m[2]); x2, y2 = int(m[3] or x), int(m[4] or y)
         script += [("goto", x, y), ("button", 1), ("goto", x2, y2)]
         if m[5] == ";": script.append(("button", 0))      # "^": keep holding (for a screenshot)
+        if shift_click: script.append(("key", 0x38 << 1 | 0x81)); shift_click = False
         continue
     cmd = False
     for ch in tok:
         if ch == "~": script.append(("pause", 60)); continue   # "~": wait about a second
         if ch == "\u2318": cmd = True; continue          # "⌘x": x with the Command key held
+        if ch == "\u21e7":                               # "⇧@x,y;": a click with Shift held
+            script.append(("key", 0x38 << 1 | 1)); shift_click = True; continue
         ch = "\r" if ch == "\n" else ch
         if cmd:
             code = KMAP.index(ch.lower())
@@ -132,7 +137,16 @@ rom = {"drv_motor": True, "idle": 0, "btn": 0}
 iwm = {"lines": 1 << 8, "mode": 0x17}  # bit n&~1: the line set by IWM register n|1 (bit 8: motor on)
 
 # ---- VIA + keyboard ---------------------------------------------------------
-via = {"ifr": 0, "ier": 0x7F, "acr": 0, "sr": 0, "kbd_reply": None, "kbd_due": None, "shift_in": False}
+via = {"ifr": 0, "ier": 0x7F, "acr": 0, "sr": 0, "kbd_reply": None, "kbd_due": None, "shift_in": False,
+       "pa": 0x7B, "snd_on": False}                 # port A: main screen and sound pages, volume 3
+# ---- sound: the buffer at the top of memory, one word a scan line -------------
+# The high bytes are samples; the low bytes drive the 400K drive's motor speed
+# (128K and 512K), so they must never change. While port B bit 7 is 0 the
+# sound plays: each frame's 370 samples are measured (transitions -> Hz).
+SNDBUF = RAM - 0x300
+sound = {"frames": 0, "hz": {}, "pwm_ok": True, "page_ok": True}
+mu.mem_write(SNDBUF, bytes([0x80, 0x5A] * 370))
+
 mouse = {"x": 256, "y": 171, "x1": 0, "x2": 0, "y1": 0, "y2": 0, "btn": 0, "sx": 0, "sy": 0}
 
 def via_ifr():
@@ -146,6 +160,7 @@ def kbd_command(cmd):
         reply = None
         if script and script[0][0] == "key" and st["slice"] >= a.wait:
             reply = script.pop(0)[1]
+            st["key_until"] = st["slice"] + 4            # the mouse waits until the kernel has it
         if reply is None:
             reply = 0x7B                                # nothing to report (after 1/4 s)
     else:
@@ -164,6 +179,7 @@ def via_read(uc, off, size, _):
             via["kbd_due"] = st["slice"] + (1 if via["kbd_reply"] != 0x7B else 3)
         return v
     if reg == 11: return via["acr"]
+    if reg == 15: return via["pa"]
     if reg == 13: return via_ifr()
     if reg == 14: return via["ier"] | 0x80
     return 0
@@ -181,13 +197,28 @@ def via_write(uc, off, size, value, _):
         elif mode == 0x18:                               # shift out under phi2: done at once
             via["ifr"] |= 0x04
     elif reg == 11: via["acr"] = value
+    elif reg == 0: via["snd_on"] = not value & 0x80
+    elif reg == 15:
+        if (value ^ via["pa"]) & 0x58: sound["page_ok"] = False   # screen or sound page, ROM overlay
+        via["pa"] = value
     elif reg == 13: via["ifr"] &= ~(value & 0x7F)
     elif reg == 14:
         if value & 0x80: via["ier"] |= value & 0x7F
         else: via["ier"] &= ~value & 0x7F
 
+def sound_tick():
+    buf = mu.mem_read(SNDBUF, 740)
+    if any(buf[k] != 0x5A for k in range(1, 740, 2)): sound["pwm_ok"] = False
+    if not via["snd_on"]: return
+    hi = [buf[k] >= 0x80 for k in range(0, 740, 2)]
+    flips = sum(1 for k in range(1, 370) if hi[k] != hi[k - 1])
+    if flips:
+        sound["frames"] += 1; hz = round(flips * 60 / 2 / 10) * 10
+        sound["hz"][hz] = sound["hz"].get(hz, 0) + 1
+
 def via_tick():
     s = st["slice"]
+    sound_tick()
     via["ifr"] |= 0x02                                   # VBL
     if s % 60 == 0: via["ifr"] |= 0x01                   # one second
     if via.get("out_due") is not None and s >= via["out_due"]:
@@ -199,7 +230,7 @@ def via_tick():
 # ---- mouse on SCC DCD + VIA port B -------------------------------------------
 def mouse_step():
     """Move one quadrature step toward the script's goto target."""
-    if not script or script[0][0] not in ("goto", "button") or st["slice"] < a.wait: return
+    if not script or script[0][0] not in ("goto", "button") or st["slice"] < max(a.wait, st.get("key_until", 0)): return
     # a hand on a mouse: at most 16 steps a tick, and a button stays put for 2 ticks
     if mouse.get("tick") != st["slice"]: mouse["tick"] = st["slice"]; mouse["budget"] = 16
     if mouse["budget"] <= 0: return
@@ -430,7 +461,7 @@ for i in range(a.slices):
     if st["stop"]: break
     if not script:
         if st["idle_from"] is None: st["idle_from"] = i
-        elif i - st["idle_from"] > 300: st["stop"] = "idle"; break
+        elif i - st["idle_from"] > a.settle: st["stop"] = "idle"; break
 
 mouse_ok = None
 try:
@@ -457,9 +488,12 @@ checks = {
     "floppy motor off, as the ROM's driver believes": not iwm_on() and not rom["drv_motor"],
     "all input consumed": not script,
     "kernel's mouse position matches the mouse": mouse_ok is not False,
+    "sound buffer's motor-speed bytes untouched": sound["pwm_ok"],
+    "screen and sound pages, ROM overlay untouched": sound["page_ok"],
 }
 for k, v in checks.items():
     print(("ok   " if v else "FAIL ") + k)
+if script: print("  input left: %s" % script[:6])
 try:
     bb = bytes(disk[:1024]); i = bb.find(struct.pack(">I", 0x12000)); alen, _, dlen = struct.unpack_from(">III", bb, i + 4)
     kbase = r32(0x10C) + dlen + alen + 1024
@@ -479,6 +513,8 @@ except Exception as e:
     print("(dump failed: %s)" % e)
 if a.save_disk:
     open(a.save_disk, "wb").write(bytes(disk))
-print("RAM %dK  stop: %s  pc 0x%x  reads %d  writes %d  keyboard commands %d  ROM interrupts %d  exceptions %d"
-      % (a.mem, st["stop"], pc, st["reads"], st["writes"], st["kbd_cmds"], st["rom_irqs"], st["exceptions"]))
+snd = ("  sound %d frames (%s Hz)" % (sound["frames"], ", ".join(str(h) for h, n in sorted(sound["hz"].items(), key=lambda t: -t[1])[:4]))
+       if sound["frames"] else "")
+print("RAM %dK  stop: %s  pc 0x%x  reads %d  writes %d  keyboard commands %d  ROM interrupts %d  exceptions %d%s"
+      % (a.mem, st["stop"], pc, st["reads"], st["writes"], st["kbd_cmds"], st["rom_irqs"], st["exceptions"], snd))
 sys.exit(0 if st["stop"] == "idle" and all(checks.values()) else 1)

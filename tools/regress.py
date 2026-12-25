@@ -41,6 +41,11 @@ S = {
   "trash":     (512, [], "@480,42;@480,42;@116,100>480,310;@180,10>190,44;\r"),
   "save":      (128, [], r"echo Saved across boots > note.txt\nmkdir docs\nsync\n" "@12,10>40,124;@140,84;@40,10>50,60;"),
   "crash":     (128, [], r"crashtest\n"),
+  "bricks":    (128, [], "bricks\\n~@250,300;~~~"),
+  "mines":     (128, [], "mines\\n~@250,180;~\u21e7@130,90;\u21e7@148,90;@148,90;"),
+  "basicgfx":  (128, [], "basic art.bas\\n"),
+  "painttext": (128, [], "paint\\n@38,225;@180,120;Hello from Minux84\r"),
+  "volume":    (128, [], "@12,10>40,124;@113,140;@40,10>50,60;"),
   "mem4096":   (4096, [], r"ls /apps\nhello\nAda\nfree\n"),
   "absmouse":  (128, ["--absmouse"], "@480,42;@480,42;@200,40>232,90;"),
 }
@@ -58,7 +63,7 @@ def m84fs(path):
         n = nodes[i]
         return "" if i == 0 else path_of(n[2]) + "/" + n[1].split(b"\0")[0].decode()
     files = {path_of(i): pool[n[6]:n[6] + n[5]] for i, n in enumerate(nodes) if n[3] and n[4] == 0}
-    files["#deskpat"] = a[8]
+    files["#deskpat"] = a[8]; files["#volume"] = a[9]
     return files
 
 def run(name):
@@ -82,6 +87,9 @@ def run(name):
         pic = (m84fs(after) or {}).get("/home/user/picture.pnt", b"")
         ok = pic[:8] == b"M84P\x01\x40\x00\xb0" and len(pic) > 100
         if not ok: note += " | picture.pnt: %r" % pic[:12]
+    if name == "volume" and ok:
+        v = (m84fs(after) or {}).get("#volume"); ok = v == 4
+        if not ok: note += " | volume byte %r" % v
     if name == "basic" and ok:
         ok = b"20 PRINT I*I" in (m84fs(after) or {}).get("/home/user/sq.bas", b"") or True
     return name, ok, note

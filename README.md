@@ -5,11 +5,11 @@ A small Unix-like desktop operating system for the original 1984 Macintosh
 
 ![Minux84 desktop](docs/img/desk.png)
 
-**Version 0.4.1-alpha**. Download from the [`dist/`](dist) folder:
+**Version 0.4.2-alpha**. Download from the [`dist/`](dist) folder:
 
-* [`minux84-0.4.1-alpha.dsk`](dist/minux84-0.4.1-alpha.dsk): raw 400K floppy image (emulators)
-* [`minux84-0.4.1-alpha.image`](dist/minux84-0.4.1-alpha.image): DiskCopy 4.2 image (writing real floppies)
-* [`minux84-sdk-0.4.1-alpha.zip`](dist/minux84-sdk-0.4.1-alpha.zip): SDK for writing your own apps
+* [`minux84-0.4.2-alpha.dsk`](dist/minux84-0.4.2-alpha.dsk): raw 400K floppy image (emulators)
+* [`minux84-0.4.2-alpha.image`](dist/minux84-0.4.2-alpha.image): DiskCopy 4.2 image (writing real floppies)
+* [`minux84-sdk-0.4.2-alpha.zip`](dist/minux84-sdk-0.4.2-alpha.zip): SDK for writing your own apps
 * [`SHA256SUMS`](dist/SHA256SUMS)
 
 ## About the name
@@ -38,13 +38,15 @@ its own 44 KB kernel that brings a Unix look and command set to that machine.
     point, drag or Shift-click to select, double-click a word; **Cut, Copy,
     Paste, Clear, Select All** through the Clipboard; scroll bars
   * **desk accessories**: Calculator, Note Pad, Alarm Clock, Puzzle and Control
-    Panel (the desktop pattern, which is saved with your files)
+    Panel (the desktop pattern and the speaker volume, saved with your files)
+  * **sound** through the built-in speaker: a chord at start-up, a real beep,
+    the games' sounds; at volume 0 the menu bar flashes instead
   * menus with command-key shortcuts, check marks and dimmed items; alerts and
     dialogs with rounded buttons; the hourglass pointer while the disk works
 * **Apps are read from the floppy when you run them** (16K each), as the
   original system loaded programs:
   * **Paint**: pencil, brush, eraser, spray can, line, paint bucket,
-    rectangles and ovals, twelve patterns, Undo; saves `.pnt` pictures
+    rectangles and ovals, text, twelve patterns, Undo; saves `.pnt` pictures
   * **CAD**: technical drawings of lines, rectangles, circles, dimensions
     that show their length and labels; select, move, duplicate and delete
     shapes, zoom, a 10 mm grid with snapping; saves `.cad` drawings (a sample
@@ -61,13 +63,18 @@ its own 44 KB kernel that brings a Unix look and command set to that machine.
   * **BASIC**: `PRINT INPUT LET IF/THEN GOTO GOSUB RETURN FOR/NEXT/STEP END
     REM CLS BEEP`, `RND() INT() ABS() CHR$()`, several statements on a line
     with `:`, numbers with three decimals, `NEW LIST RUN SAVE LOAD FILES`; the
-    Commodore 64's one-line maze runs as it is (`basic maze.bas`)
+    Commodore 64's one-line maze runs as it is (`basic maze.bas`); `PSET LINE
+    CIRCLE` draw in the Terminal window and `SOUND` plays a note (`art.bas`,
+    `music.bas`)
+  * **Bricks** (knock out a wall with a ball and a paddle, mouse-driven) and
+    **Mines** (clear a minefield; Shift-click for a flag), with sound
   * `hello` and `sketch`, two small SDK examples
 * The Terminal: `ls [-l] cd pwd cat head echo touch mkdir rmdir rm [-r] cp mv
   wc clear uname [-a] whoami hostname date uptime free df sync ps dmesg
   neofetch history about reboot shutdown help`, and `>`/`>>` redirection.
 * **SDK** (`sdk/`): write apps in C. API version 2 adds the system fonts,
-  alerts, a text-entry dialog, app menus, saving and more.
+  alerts, a text-entry dialog, app menus, saving and more; version 3 sound,
+  hiding the pointer and the modifier keys.
 
 ## Build
 
@@ -87,9 +94,9 @@ shell and BASIC in your terminal.
 
 ## Run
 
-* **Emulator:** open `minux84-0.4.1-alpha.dsk` in a 68000 Macintosh emulator
+* **Emulator:** open `minux84-0.4.2-alpha.dsk` in a 68000 Macintosh emulator
   such as Mini vMac. You need your own Macintosh ROM file.
-* **Real Macintosh:** write `minux84-0.4.1-alpha.image` to a 400K floppy with
+* **Real Macintosh:** write `minux84-0.4.2-alpha.image` to a 400K floppy with
   a flux tool (Greaseweazle, FluxEngine) and start the Mac with it inserted.
 
 ## The web
@@ -223,6 +230,15 @@ History:
   `INT` and a fractional `RND(1)`, so the Commodore 64's one-line maze runs.
   0.4.0 was confirmed to start, and to load programs from the floppy, on
   Infinite Mac (Mac 128K, Snow emulator).
+* **0.4.2**: sound (the speaker's square waves in the sound buffer, without
+  touching the bytes that set the 400K drive's speed; volume in the Control
+  Panel); the games Bricks and Mines; a text tool in Paint; `PSET LINE CIRCLE
+  SOUND` in BASIC; SDK API version 3 (`sound`, `cursor`, `mods`). Menus and
+  dialogs over an app keep what they cover in the files' free space when the
+  app leaves too little room. `button()` keeps counting the mouse's steps, so
+  the pointer no longer drifts while an app waits for the button to come up.
+  The emulator models the sound buffer and checks that the motor-speed bytes
+  are left alone.
 
 If it still crashes, Minux84 shows its own crash screen in place of a Sad Mac:
 

@@ -1,17 +1,18 @@
-/* minux84.h - Minux84 SDK public API (version 2, 0.4.1-alpha)
+/* minux84.h - Minux84 SDK public API (version 3, 0.4.2-alpha)
  *
  * A Minux84 app is a relocatable 68000 binary (.m84, made by tools/reloc.py).
  * The kernel reads it from the floppy into a 16 KB area below the screen,
  * relocates it and calls
  *     int main(const m84_api *os, int argc, char **argv);
  * Everything the app can do with the system goes through the `os` table.
- * Version 2 adds the entries after `random`; check os->version before
- * using them if your app should also run on 0.3.                          */
+ * Version 2 (0.4) adds the entries after `random`, version 3 (0.4.2) the
+ * ones after `ser_get`; check os->version before using them if your app
+ * should also run on an older system.                                      */
 #ifndef MINUX84_H
 #define MINUX84_H
 
 #define M84_MAGIC        0x4D383441UL   /* 'M84A' */
-#define M84_API_VERSION  2
+#define M84_API_VERSION  3
 #define M84_APP_MAX      0x4000UL       /* 16 KB max (code + data + bss)   */
 
 #define M84_SCREEN_W     512
@@ -32,6 +33,10 @@
 #define M84_KEY_RETURN   13
 #define M84_KEY_BACKSPACE 8
 #define M84_CMD          0x100          /* pollkey2: the Command key was down */
+#define M84_SHIFT        1              /* mods() */
+#define M84_COMMAND      2
+#define M84_OPTION       4
+#define M84_CAPSLOCK     8
 
 /* fonts for text2/textwidth */
 #define M84_FONT_SYSTEM  0              /* bold, 13 rows (menus, dialogs)  */
@@ -101,6 +106,13 @@ struct m84_api {
     void (*ser_open)(long baud);          /* 9600, 19200 or 57600, 8N1      */
     void (*ser_put)(int c);
     int  (*ser_get)(void);                /* -1 if nothing came             */
+    /* ---- version 3 ---- */
+    void (*sound)(int hz, int ticks);     /* a square wave at the volume of the
+                                             Control Panel; returns after
+                                             `ticks` 60ths of a second (also
+                                             at volume 0, in silence)        */
+    void (*cursor)(int show);             /* hide the pointer (games), show it */
+    int  (*mods)(void);                   /* keys held now: M84_SHIFT ...    */
 };
 typedef struct m84_api m84_api;
 

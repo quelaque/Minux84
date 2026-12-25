@@ -11,6 +11,8 @@
  * 206 are the two diagonals, as on the Commodore 64, so the famous maze
  *     10 PRINT CHR$(205.5+RND(1)); : GOTO 10
  * runs). GOTO or RUN typed directly starts the program there.
+ * Pictures and sound: PSET x,y  LINE x1,y1,x2,y2  CIRCLE x,y,r draw in the
+ * Terminal window (x 0-383, y 0-233); SOUND hz,ticks plays a tone.
  * Command-period stops a running program.                                 */
 #include "minux84.h"
 
@@ -64,6 +66,17 @@ static int bexpr(void){ int a=badd(); bsp();
 static int findline(int n){int i;for(i=0;i<nprog;i++)if(prog[i].num==n)return i;return -1;}
 static int bgoto(int n){ int i=findline(n/SC); if(i<0){berr=3;return -1;} bpc=i; resume=0; return 1; }
 static int bvar(void){ bsp(); if(*bp<'A'||*bp>'Z'){berr=1;return -1;} return *bp++-'A'; }
+/* drawing in the Terminal window, straight into the screen's memory */
+static unsigned char *scr;
+static void bplot(int x,int y){ if(x<0||y<0||x>=M84_WIN_X1-M84_WIN_X0||y>=M84_WIN_Y1-M84_WIN_Y0) return;
+  x+=M84_WIN_X0; y+=M84_WIN_Y0; scr[y*64+(x>>3)]|=0x80>>(x&7); }
+static void bline_(int x0,int y0,int x1,int y1){ int dx=x1>x0?x1-x0:x0-x1, dy=y1>y0?y0-y1:y1-y0, sx=x0<x1?1:-1, sy=y0<y1?1:-1, e=dx+dy, n=0;
+  for(;;){ bplot(x0,y0); if((x0==x1&&y0==y1)||++n>2000) break; int e2=2*e; if(e2>=dy){ e+=dy; x0+=sx; } if(e2<=dx){ e+=dx; y0+=sy; } } }
+static void bcircle(int cx,int cy,int r){ int x=r,y=0,e=1-r; if(r<0||r>1000) return;
+  while(x>=y){ bplot(cx+x,cy+y); bplot(cx-x,cy+y); bplot(cx+x,cy-y); bplot(cx-x,cy-y); bplot(cx+y,cy+x); bplot(cx-y,cy+x); bplot(cx+y,cy-x); bplot(cx-y,cy-x);
+    y++; if(e<0) e+=2*y+1; else { x--; e+=2*(y-x)+1; } } }
+/* n numbers separated by commas */
+static int bargs(int*v,int n){ int i; for(i=0;i<n;i++){ if(i){ bsp(); if(*bp!=','){ berr=1; return 0; } bp++; } v[i]=bexpr()/SC; if(berr) return 0; } return 1; }
 /* one statement: 0 = go on, 1 = jump (bpc, resume), 2 = end, 3 = skip the
    rest of the line (IF was false), -1 = error */
 static int bstmt(void){
@@ -76,6 +89,10 @@ static int bstmt(void){
       nl=1; bsp(); if(*bp==';'){bp++;nl=0;} else if(*bp==','){bp++;kputc(' ');nl=0;} else break; }
     if(nl)kputc('\n'); return 0; }
   if(kw("CLS")){ os->clear(); return 0; }
+  if(kw("PSET")){ int v[2]; if(!bargs(v,2)) return -1; scr=os->screen(); bplot(v[0],v[1]); return 0; }
+  if(kw("LINE")){ int v[4]; if(!bargs(v,4)) return -1; scr=os->screen(); bline_(v[0],v[1],v[2],v[3]); return 0; }
+  if(kw("CIRCLE")){ int v[3]; if(!bargs(v,3)) return -1; scr=os->screen(); bcircle(v[0],v[1],v[2]); return 0; }
+  if(kw("SOUND")){ int v[2]; if(!bargs(v,2)) return -1; if(os->version>=3) os->sound(v[0],v[1]); return 0; }
   if(kw("BEEP")){ os->beep(); return 0; }
   if(kw("END")||kw("STOP")) return 2;
   if(kw("GOTO")){ int n=bexpr(); if(berr)return -1; brun=1; return bgoto(n); }

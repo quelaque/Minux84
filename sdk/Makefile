@@ -1,4 +1,4 @@
-# Minux84 SDK 0.4.1-alpha - build apps and a bootable floppy with them.
+# Minux84 SDK 0.4.2-alpha - build apps and a bootable floppy with them.
 #   make                    build every app in $(SRC) and build/minux84.dsk
 #   make SRC=myapps         use your own source folder (one .c file = one app)
 CROSS  ?= m68k-linux-gnu-

@@ -1,4 +1,4 @@
-# Minux84 SDK 0.4.1-alpha
+# Minux84 SDK 0.4.2-alpha
 
 Write your own programs for Minux84 in C, build them with GCC, and put them on a
 bootable 400K floppy together with the OS.
@@ -19,6 +19,8 @@ bootable 400K floppy together with the OS.
 | `examples/cad.c` | CAD: shapes kept as objects, selection, zoom, grid and snapping |
 | `examples/cad3d.c` | CAD 3D: integer 3D wireframe, rotation, back-edge removal |
 | `examples/web.c` | Web: a text web browser over the modem port |
+| `examples/bricks.c` | Bricks: a game driven by the mouse, the pointer hidden, sound |
+| `examples/mines.c` | Mines: a game with Shift-click (`mods`), its own menu |
 | `tools/m84proxy.py` | The helper the web app talks to, on the computer at the other end of the cable |
 | `rootfs/` | The files a new floppy starts with (`mkdisk.py --root`) |
 | `bin/boot.bin`, `bin/kernel.m84` | Prebuilt Minux84 boot block and kernel |
@@ -83,9 +85,9 @@ Version 1:
 | `invert(...)`, `frame(...)` | Invert / outline a rectangle |
 | `text(col, y, s)` | Draw 8x8 text at column `col` (x = col*8) |
 | `ticks()` | 1/60 s ticks since the kernel started |
-| `mouse(&x,&y)`, `button()` | Mouse position and button |
+| `mouse(&x,&y)`, `button()` | Mouse position and button (both keep the mouse tracked: call them while you wait) |
 | `fread(path,buf,max)`, `fwrite(path,buf,len)` | Read / replace a whole file (-1: no such file, or the disk is full) |
-| `beep()` | Flashes the screen |
+| `beep()` | The beep (at volume 0, the menu bar flashes) |
 | `screen()` | Raw framebuffer (64 bytes per row, 1 = black); hides the pointer |
 | `redraw()` | Repaint the desktop |
 | `random(n)` | Random number 0..n-1 |
@@ -109,6 +111,14 @@ Version 2 (Minux84 0.4; check `os->version >= 2`):
 | `menuselect(x,y)` | For a click in the menu bar: pull the menu down; returns menu*256+item or -1 |
 | `ser_open(baud)`, `ser_put(c)`, `ser_get()` | The modem port, polled (9600, 19200, 57600 baud, 8N1); the SCC keeps 3 bytes, so read often or use flow control |
 
+Version 3 (Minux84 0.4.2; check `os->version >= 3`):
+
+| Call | Does |
+| --- | --- |
+| `sound(hz,ticks)` | A square wave of `hz` (20 to 11000) for `ticks` 60ths of a second, at the Control Panel's volume; returns when it is over (also at volume 0, in silence) |
+| `cursor(show)` | 0 hides the pointer (games), 1 shows it again; it comes back when the app quits |
+| `mods()` | The keys held now: `M84_SHIFT`, `M84_COMMAND`, `M84_OPTION`, `M84_CAPSLOCK` |
+
 Files live in memory until `sync()` (or the user's Save) writes them to the
 floppy. The table is passed to `main`. The kernel also keeps a pointer to it 4 bytes after its own start.
 
@@ -123,7 +133,7 @@ top of RAM down:
 | Screen buffer | 21.3 KB (ROM) |
 | Free, for the ROM | 0.5 KB |
 | App area (the running app; else the bits under menus and dialogs) | 16 KB |
-| Kernel (code, data) | about 47 KB |
+| Kernel (code, data) | about 48 KB |
 | Boot loader copy | 1 KB |
 | App directory | 0.5 KB |
 | Files' data area (header, 48 file entries, 10.7 KB pool) | 12 KB |
