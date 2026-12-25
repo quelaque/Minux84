@@ -16,9 +16,12 @@ static unsigned char *scr;
 #define VY0 24
 #define VX1 504
 #define VY1 318
-#define MAXO 48
+#define MAXO 40
 enum { BOX=1, CYL, CONE, SPH };
-struct obj { char k, pad; short x, y, z, a, b, c; };   /* box: corner + w,d,h; others: centre of the base + r,(unused),h */
+/* box: a corner + w,d,h; cylinder, cone, sphere: the centre of the base + r,tilt,h.
+   spin: turned about the vertical through x,y (256 to a turn); tilt (cylinder,
+   cone): laid over about the x axis first, so 64 makes a lying pipe. */
+struct obj { char k; unsigned char spin; short x, y, z, a, b, c; };
 static struct obj ob[MAXO], uob[MAXO];
 static int no, uno, can_undo, sel=-1, dirty, hidden=1, ground=1;
 static int yaw=-32, pitch=22, zoom=128;          /* angles: 256 to a turn; zoom: 256 = 1 pixel per mm */
@@ -30,13 +33,13 @@ static int icos(int a){ return isin(a+64); }
 
 static const char *const titles[]={"File","Edit","Add","View",0};
 static const char *const m_file[]={"New|N","Open...|O","Save|S","Save As...","-","Quit|Q",0};
-static const char *m_edit[]={"(Undo|Z","-","(Edit Shape...|E","(Duplicate|D","(Delete",0};
+static const char *m_edit[]={"(Undo|Z","-","(Edit Shape...|E","(Turn 90 Degrees|R","(Duplicate|D","(Delete",0};
 static const char *const m_add[]={"Box|B","Cylinder|L","Cone","Sphere",0};
 static const char *m_view[]={"Isometric|I","Front","Top","Right Side","-","Zoom In|=","Zoom Out|-","-","!Hidden Lines","!Ground",0};
 static const char *const *const items[]={m_file,(const char*const*)m_edit,m_add,(const char*const*)m_view};
 static void menu_marks(void){
   m_edit[0]=can_undo?"Undo|Z":"(Undo|Z"; m_edit[2]=sel>=0?"Edit Shape...|E":"(Edit Shape...|E";
-  m_edit[3]=sel>=0?"Duplicate|D":"(Duplicate|D"; m_edit[4]=sel>=0?"Delete":"(Delete";
+  m_edit[3]=sel>=0?"Turn 90 Degrees|R":"(Turn 90 Degrees|R"; m_edit[4]=sel>=0?"Duplicate|D":"(Duplicate|D"; m_edit[5]=sel>=0?"Delete":"(Delete";
   m_view[8]=hidden?"!Hidden Lines":"Hidden Lines"; m_view[9]=ground?"!Ground":"Ground"; }
 
 /* ---- the camera: world (mm, z up) -> camera (right, up, depth) -> screen ---- */
@@ -57,35 +60,41 @@ static void line(int x0,int y0,int x1,int y1,int dotted){
     if(x0==x1&&y0==y1) break; n++; int e2=2*e; if(e2>=dy){ e+=dy; x0+=sx; } if(e2<=dx){ e+=dx; y0+=sy; } } }
 /* ---- a solid as faces: each face lists its corners (outward, counter-
    clockwise) and which of its edges are soft (on a curved surface) ---- */
-#define MV 72
+#define MV 64
 #define MF 80
 static short X[MV],Y[MV],U[MV],D[MV],R[MV];
-static short fi[420], fo[MF], fn[MF]; static unsigned short fs[MF]; static char front[MF];
+static short fi[300], fo[MF], fn[MF]; static unsigned short fs[MF]; static char front[MF];
 static int nv, nf, nfi;
-static void vert(int x,int y,int z){ project(x,y,z,&X[nv],&Y[nv],&U[nv],&D[nv],&R[nv]); nv++; }
+/* a corner, given relative to the solid's base point, turned as the solid is */
+static int px_,py_,pz_,rsc,rss,rtc,rts;
+static void vert(int lx,int ly,int lz){
+  long ty=((long)ly*rtc-(long)lz*rts)>>14, tz=((long)ly*rts+(long)lz*rtc)>>14;
+  long x=((long)lx*rsc-ty*rss)>>14, y=((long)lx*rss+ty*rsc)>>14;
+  project(px_+(int)x,py_+(int)y,pz_+(int)tz,&X[nv],&Y[nv],&U[nv],&D[nv],&R[nv]); nv++; }
 static void face(int n,const short*ix,unsigned soft){ int i; fo[nf]=nfi; fn[nf]=n; fs[nf]=soft; for(i=0;i<n;i++) fi[nfi++]=ix[i]; nf++; }
 static void face4(int a,int b,int c,int d,unsigned soft){ short t[4]; t[0]=a; t[1]=b; t[2]=c; t[3]=d; face(4,t,soft); }
 static void face3(int a,int b,int c,unsigned soft){ short t[3]; t[0]=a; t[1]=b; t[2]=c; face(3,t,soft); }
 #define NS 16                      /* sides of a cylinder or cone */
 static void build(const struct obj*o){
-  int i,j; nv=nf=nfi=0;
-  if(o->k==BOX){ int x=o->x,y=o->y,z=o->z,w=o->a,d=o->b,h=o->c;
+  int i,j,tilt=o->k==CYL||o->k==CONE?o->b:0; nv=nf=nfi=0;
+  px_=o->x; py_=o->y; pz_=o->z; rsc=icos(o->spin); rss=isin(o->spin); rtc=icos(tilt); rts=isin(tilt);
+  if(o->k==BOX){ int x=0,y=0,z=0,w=o->a,d=o->b,h=o->c;
     vert(x,y,z); vert(x+w,y,z); vert(x+w,y+d,z); vert(x,y+d,z); vert(x,y,z+h); vert(x+w,y,z+h); vert(x+w,y+d,z+h); vert(x,y+d,z+h);
     face4(0,3,2,1,0); face4(4,5,6,7,0); face4(0,1,5,4,0); face4(1,2,6,5,0); face4(2,3,7,6,0); face4(3,0,4,7,0); return; }
   if(o->k==CYL||o->k==CONE){ int r=o->a,h=o->c; short cap[NS];
-    for(i=0;i<NS;i++) vert(o->x+(int)(((long)r*icos(i*256/NS))>>14),o->y+(int)(((long)r*isin(i*256/NS))>>14),o->z);
-    if(o->k==CYL) for(i=0;i<NS;i++) vert(o->x+(int)(((long)r*icos(i*256/NS))>>14),o->y+(int)(((long)r*isin(i*256/NS))>>14),o->z+h);
-    else vert(o->x,o->y,o->z+h);
+    for(i=0;i<NS;i++) vert((int)(((long)r*icos(i*256/NS))>>14),(int)(((long)r*isin(i*256/NS))>>14),0);
+    if(o->k==CYL) for(i=0;i<NS;i++) vert((int)(((long)r*icos(i*256/NS))>>14),(int)(((long)r*isin(i*256/NS))>>14),h);
+    else vert(0,0,h);
     for(i=0;i<NS;i++){ j=(i+1)%NS;
       if(o->k==CYL) face4(i,j,NS+j,NS+i,0xA); else face3(i,j,NS,0x6); }
     for(i=0;i<NS;i++) cap[i]=NS-1-i; face(NS,cap,0);
     if(o->k==CYL){ for(i=0;i<NS;i++) cap[i]=NS+i; face(NS,cap,0); }
     return; }
-  if(o->k==SPH){ int r=o->a, cz=o->z+r, la, lo; const int NL=6, NO=12;
-    vert(o->x,o->y,cz-r);
-    for(la=1;la<NL;la++){ int a=la*128/NL-64, rr=(int)(((long)r*icos(a))>>14), zz=cz+(int)(((long)r*isin(a))>>14);
-      for(lo=0;lo<NO;lo++) vert(o->x+(int)(((long)rr*icos(lo*256/NO))>>14),o->y+(int)(((long)rr*isin(lo*256/NO))>>14),zz); }
-    vert(o->x,o->y,cz+r);
+  if(o->k==SPH){ int r=o->a, la, lo; const int NL=6, NO=12;
+    vert(0,0,0);
+    for(la=1;la<NL;la++){ int a=la*128/NL-64, rr=(int)(((long)r*icos(a))>>14), zz=r+(int)(((long)r*isin(a))>>14);
+      for(lo=0;lo<NO;lo++) vert((int)(((long)rr*icos(lo*256/NO))>>14),(int)(((long)rr*isin(lo*256/NO))>>14),zz); }
+    vert(0,0,2*r);
     int top=nv-1;
     for(lo=0;lo<NO;lo++){ j=(lo+1)%NO; face3(0,1+j,1+lo,7); face3(top,1+(NL-2)*NO+lo,1+(NL-2)*NO+j,7); }
     for(la=0;la<NL-2;la++) for(lo=0;lo<NO;lo++){ j=(lo+1)%NO; int b=1+la*NO, t=b+NO; face4(b+lo,b+j,t+j,t+lo,15); } } }
@@ -93,8 +102,27 @@ static void build(const struct obj*o){
 static void facing(void){ int f,i; for(f=0;f<nf;f++){ long a=0; const short*ix=fi+fo[f];
     for(i=0;i<fn[f];i++){ int p=ix[i], q=ix[(i+1)%fn[f]]; a+=(long)X[p]*Y[q]-(long)X[q]*Y[p]; } front[f]=a<0; } }
 static int edge_back(int p,int q){ int f,i; for(f=0;f<nf;f++){ const short*ix=fi+fo[f]; for(i=0;i<fn[f];i++) if(ix[i]==q&&ix[(i+1)%fn[f]]==p) return !front[f]; } return 1; }
+/* paint a face white (so that what is behind it disappears): each edge
+   walks its rows with one division, keeping the left and right ends */
+static short xl[VY1-VY0], xr[VY1-VY0]; static int xinit;
+static void whiten(int f){
+  const short*ix=fi+fo[f]; int n=fn[f], i, y, y0=VY1, y1=VY0;
+  if(!xinit){ for(i=0;i<VY1-VY0;i++){ xl[i]=32767; xr[i]=-32767; } xinit=1; }
+  for(i=0;i<n;i++){ int a=ix[i], b=ix[(i+1)%n], ya=Y[a], yb=Y[b];
+    if(ya>yb){ int t=a; a=b; b=t; t=ya; ya=yb; yb=t; }
+    int s0=ya<VY0+1?VY0+1:ya, e=yb>VY1-2?VY1-2:yb; if(s0>e) continue;
+    long st=ya==yb?0:((long)(X[b]-X[a])<<16)/(yb-ya), fx=(long)X[a]<<16;
+    if(s0>ya) fx+=((long)(X[b]-X[a])*(s0-ya)/(yb-ya))<<16;
+    if(s0<y0) y0=s0; if(e>y1) y1=e;
+    for(y=s0;y<=e;y++,fx+=st){ int x=(int)(fx>>16), k=y-VY0; if(x<xl[k]) xl[k]=x; if(x>xr[k]) xr[k]=x; }
+    if(ya==yb){ int k=ya-VY0; if(X[b]<xl[k]) xl[k]=X[b]; if(X[b]>xr[k]) xr[k]=X[b]; } }
+  for(y=y0;y<=y1;y++){ int k=y-VY0, a=xl[k], b=xr[k]; xl[k]=32767; xr[k]=-32767;
+    if(a<VX0+1) a=VX0+1; if(b>VX1-2) b=VX1-2; if(a>b) continue;
+    unsigned char*r=scr+y*64; int b0=a>>3, b1=b>>3, q; unsigned char m0=0xFF>>(a&7), m1=(unsigned char)(0xFF<<(7-(b&7)));
+    if(b0==b1) r[b0]&=~(m0&m1); else { r[b0]&=~m0; for(q=b0+1;q<b1;q++) r[q]=0; r[b1]&=~m1; } } }
 static void draw_solid(int i){
   int f,k; build(&ob[i]); facing(); bold=(i==sel);
+  if(hidden) for(f=0;f<nf;f++) if(front[f]) whiten(f);
   for(f=0;f<nf;f++) if(front[f]||!hidden){
     const short*ix=fi+fo[f];
     for(k=0;k<fn[f];k++){ int p=ix[k], q=ix[(k+1)%fn[f]];
@@ -144,20 +172,26 @@ static int pick(int x,int y){ int i,f; camera(); sort_far_first();
 static void save_undo(void){ int i; for(i=0;i<no;i++) uob[i]=ob[i]; uno=no; can_undo=1; dirty=1; }
 static int snap10(int v){ return v<0?-((-v+5)/10*10):(v+5)/10*10; }
 static void add(int k){
-  if(no>=MAXO){ os->alert("The model is full","(48 solids).",0); screen_all(); return; }
+  if(no>=MAXO){ os->alert("The model is full","(40 solids).",0); screen_all(); return; }
   save_undo(); struct obj*o=&ob[no]; int off=(no%5)*120-240;
   o->k=k; o->x=off; o->y=0; o->z=0; o->a=k==BOX?100:50; o->b=k==BOX?100:0; o->c=100;
   if(k==BOX){ o->x-=50; o->y=-50; } sel=no++; view(0); }
 static int parse(const char*s,int*v,int n){ int k=0; while(*s&&k<n){ while(*s==' '||*s==',') s++; if(!*s) break;
     int neg=0,x=0,any=0; if(*s=='-'){ neg=1; s++; } while(*s>='0'&&*s<='9'){ x=x*10+*s++-'0'; any=1; } if(!any) return k; v[k++]=neg?-x:x; } return k; }
+static int deg(int u){ return (int)(((long)(u&255)*360+128)/256); }
+static int units(int d){ d%=360; if(d<0) d+=360; return (int)(((long)d*256+180)/360)&255; }
 static void edit_shape(void){
-  struct obj*o=&ob[sel]; char b[48]; int k=0,v[6],n=o->k==BOX?6:o->k==SPH?4:5;
+  struct obj*o=&ob[sel]; char b[48]; int k=0,v[8],i,ok,n=o->k==BOX?7:o->k==SPH?4:7;
   putn(b,&k,o->x); put(b,&k," "); putn(b,&k,o->y); put(b,&k," "); putn(b,&k,o->z); put(b,&k,"  "); putn(b,&k,o->a);
-  if(o->k==BOX){ put(b,&k," "); putn(b,&k,o->b); } if(o->k!=SPH){ put(b,&k," "); putn(b,&k,o->c); } b[k]=0;
-  static const char *const pr[5]={"","Box: x y z  width depth height","Cylinder: x y z  radius height","Cone: x y z  radius height","Sphere: x y z  radius"};
-  int ok=os->ask(pr[(int)o->k],b,48);
-  if(ok&&parse(b,v,n)==n){ int i; for(i=3;i<n;i++) if(v[i]<1||v[i]>2000) ok=0;
-    if(ok){ save_undo(); o->x=v[0]; o->y=v[1]; o->z=v[2]; o->a=v[3]; if(o->k==BOX){ o->b=v[4]; o->c=v[5]; } else if(o->k!=SPH) o->c=v[4]; else o->c=2*v[3]; } }
+  if(o->k==BOX){ put(b,&k," "); putn(b,&k,o->b); } if(o->k!=SPH){ put(b,&k," "); putn(b,&k,o->c); put(b,&k,"  "); putn(b,&k,deg(o->spin)); }
+  if(o->k==CYL||o->k==CONE){ put(b,&k," "); putn(b,&k,deg(o->b)); } b[k]=0;
+  static const char *const pr[5]={"","Box: x y z  w d h  turn","Cylinder: x y z  r h  turn tilt","Cone: x y z  r h  turn tilt","Sphere: x y z  r"};
+  ok=os->ask(pr[(int)o->k],b,48)&&parse(b,v,n)==n;
+  for(i=3;ok&&i<(o->k==BOX?6:o->k==SPH?4:5);i++) if(v[i]<1||v[i]>2000) ok=0;
+  if(ok){ save_undo(); o->x=v[0]; o->y=v[1]; o->z=v[2]; o->a=v[3];
+    if(o->k==BOX){ o->b=v[4]; o->c=v[5]; o->spin=units(v[6]); }
+    else if(o->k==SPH) o->c=2*v[3];
+    else { o->c=v[4]; o->spin=units(v[5]); o->b=units(v[6]); } }
   screen_all(); }
 static void drag(int x,int y){
   int mx,my,hit=pick(x,y);
@@ -202,8 +236,9 @@ static int command(int m,int it){
   else if(m==1){
     if(it==0&&can_undo){ int i,n=no; struct obj t; for(i=0;i<MAXO;i++){ t=ob[i]; ob[i]=uob[i]; uob[i]=t; } no=uno; uno=n; sel=-1; dirty=1; view(0); }
     else if(it==2&&sel>=0) edit_shape();
-    else if(it==3&&sel>=0&&no<MAXO){ save_undo(); ob[no]=ob[sel]; ob[no].x+=20; ob[no].y+=20; sel=no++; view(0); }
-    else if(it==4&&sel>=0){ int i; save_undo(); for(i=sel;i<no-1;i++) ob[i]=ob[i+1]; no--; sel=-1; view(0); } }
+    else if(it==3&&sel>=0){ save_undo(); ob[sel].spin+=64; view(0); }
+    else if(it==4&&sel>=0&&no<MAXO){ save_undo(); ob[no]=ob[sel]; ob[no].x+=20; ob[no].y+=20; sel=no++; view(0); }
+    else if(it==5&&sel>=0){ int i; save_undo(); for(i=sel;i<no-1;i++) ob[i]=ob[i+1]; no--; sel=-1; view(0); } }
   else if(m==2) add(it+1);
   else if(m==3){
     if(it==0){ yaw=-32; pitch=22; } else if(it==1){ yaw=0; pitch=0; } else if(it==2){ yaw=0; pitch=64; } else if(it==3){ yaw=-64; pitch=0; }
@@ -216,18 +251,18 @@ int main(const m84_api *api,int argc,char**argv){
   int x,y,i; os=api;
   if(os->version<2||!os->menubar){ os->puts("cad3d: needs Minux84 0.4 or later\n"); return 1; }
   if(argc>1){ for(i=0;i<47&&(fname[i]=argv[1][i]);i++); fname[i]=0; if(!load()) no=0; }
-  if(!no&&!fname[0]){ static const struct obj demo[3]={{BOX,0,-60,-60,0,120,120,60},{CYL,0,0,0,60,40,0,80},{CONE,0,0,0,140,40,0,60}};
-    for(i=0;i<3;i++) ob[i]=demo[i]; no=3; }
+  if(!no&&!fname[0]){ static const struct obj demo[4]={{BOX,0,-60,-60,0,120,120,60},{CYL,0,0,0,60,40,0,80},{CONE,0,0,0,140,40,0,60},{CYL,64,-100,-110,20,20,64,200}};
+    for(i=0;i<4;i++) ob[i]=demo[i]; no=4; }
   screen_all();
   for(;;){
     int k=os->pollkey2();
     if(k>=0){ char c=k&0xFF; int r=1;
       if(k&M84_CMD){ if(c>='a') c-=32;
         if(c=='N') r=command(0,0); else if(c=='O') r=command(0,1); else if(c=='S') r=command(0,2); else if(c=='Q') r=command(0,5);
-        else if(c=='Z') r=command(1,0); else if(c=='E') r=command(1,2); else if(c=='D') r=command(1,3); else if(c=='B') r=command(2,0); else if(c=='L') r=command(2,1);
+        else if(c=='Z') r=command(1,0); else if(c=='E') r=command(1,2); else if(c=='R') r=command(1,3); else if(c=='D') r=command(1,4); else if(c=='B') r=command(2,0); else if(c=='L') r=command(2,1);
         else if(c=='I') r=command(3,0); else if(c=='='||c=='+') r=command(3,5); else if(c=='-') r=command(3,6);
         if(!r) break; }
-      else if(c==8&&sel>=0) command(1,4); }
+      else if(c==8&&sel>=0) command(1,5); }
     os->mouse(&x,&y);
     if(!os->button()) continue;
     if(y<20){ menu_marks(); os->menubar(titles,items); int r=os->menuselect(x,y);

@@ -51,8 +51,9 @@ its own 44 KB kernel that brings a Unix look and command set to that machine.
     bracket comes on the disk)
   * **CAD 3D**: wireframe models of boxes, cylinders, cones and spheres,
     drawn in lines like the CAD programs of the 1980s; drag to turn the
-    model, hidden lines left out, isometric/front/top/side views, zoom,
-    exact sizes typed in millimetres; saves `.c3d` models
+    model; hidden lines removed, also between solids; solids can be turned
+    and cylinders laid over; isometric/front/top/side views, zoom, exact
+    sizes typed in millimetres; saves `.c3d` models
   * **BASIC**: an integer BASIC (`PRINT INPUT LET IF/THEN GOTO GOSUB RETURN
     FOR/NEXT/STEP END REM CLS BEEP RND() ABS()`, `NEW LIST RUN SAVE LOAD FILES`)
   * `hello` and `sketch`, two small SDK examples
