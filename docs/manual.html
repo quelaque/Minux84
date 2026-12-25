@@ -110,7 +110,7 @@ pre{margin:.3em 0 1em;line-height:1.35;white-space:pre-wrap;overflow-wrap:anywhe
   <canvas class="logo" id="coverlogo" width="32" height="32" role="img" aria-label="Minux84 logo: a compact computer with a prompt on its screen"></canvas>
   <h1>Getting Started<br>With Minux84</h1>
   <div class="big" aria-hidden="true">Getting Started</div>
-  <div class="ver">Version 0.3.0-alpha</div>
+  <div class="ver">Version 0.4.0-alpha</div>
 </section>
 
 <!-- about this book -->
@@ -137,14 +137,20 @@ pre{margin:.3em 0 1em;line-height:1.35;white-space:pre-wrap;overflow-wrap:anywhe
       <ul><li>Making a startup disk</li><li>Starting up</li><li>Understanding the Minux84 desktop</li><li>Using the mouse</li><li>Shutting down</li></ul></div>
     <div class="lbl">Chapter 2</div>
     <div><div class="ttl"><a href="#finder">Use the Finder</a></div>
-      <ul><li>Opening disks, folders and documents</li><li>Moving and throwing away</li><li>Desk accessories</li><li>Windows and shortcuts</li></ul></div>
+      <ul><li>Opening disks, folders and documents</li><li>Moving and throwing away</li><li>Renaming and Get Info</li><li>Desk accessories</li><li>Windows and shortcuts</li></ul></div>
     <div class="lbl">Chapter 3</div>
+    <div><div class="ttl"><a href="#write">Write and Save</a></div>
+      <ul><li>Typing and selecting</li><li>Cut, Copy and Paste</li><li>Saving your work</li></ul></div>
+    <div class="lbl">Chapter 4</div>
+    <div><div class="ttl"><a href="#paint">Paint a Picture</a></div>
+      <ul><li>Starting Paint</li><li>The tools and patterns</li><li>Saving a picture</li></ul></div>
+    <div class="lbl">Chapter 5</div>
     <div><div class="ttl"><a href="#ch2">Work in the Terminal</a></div>
       <ul><li>Typing a command</li><li>Files and folders</li><li>Saving what a command prints</li><li>Commands at a glance</li></ul></div>
-    <div class="lbl">Chapter 4</div>
+    <div class="lbl">Chapter 6</div>
     <div><div class="ttl"><a href="#ch3">Program in BASIC</a></div>
       <ul><li>Running a program</li><li>Writing a program</li><li>Saving your program</li><li>BASIC at a glance</li></ul></div>
-    <div class="lbl">Chapter 5</div>
+    <div class="lbl">Chapter 7</div>
     <div><div class="ttl"><a href="#ch4">Write Your Own Programs</a></div>
       <ul><li>Before you begin</li><li>Building the examples</li><li>Writing a program in C</li><li>What your program can do</li></ul></div>
     <div class="lbl">Appendix</div>
@@ -160,14 +166,16 @@ pre{margin:.3em 0 1em;line-height:1.35;white-space:pre-wrap;overflow-wrap:anywhe
     <div class="head"><h1 class="display">Welcome!</h1></div>
     <div class="c2">
       <h2 class="display">What Minux84 is</h2>
-      <p>Minux84 turns a 1984 Macintosh into a small Unix-style computer. You type commands in a Terminal window, keep notes in files and folders, write programs in BASIC, and run programs you build yourself.</p>
-      <p>All of it starts from a single 400K disk and runs in 128K of memory.</p>
+      <p>Minux84 turns a 1984 Macintosh into a small Unix-style computer with a desktop. You keep notes and pictures in files and folders, write with the mouse and the keyboard, paint, type commands in a Terminal window, write programs in BASIC, and run programs you build yourself.</p>
+      <p>All of it starts from a single 400K disk, runs in 128K of memory, and keeps your work on that disk.</p>
     </div>
     <div class="c3">
       <p>This book shows you how to</p>
       <ul class="sq">
         <li>make a startup disk and start up</li>
         <li>use the desktop and the mouse</li>
+        <li>write, edit and save your work</li>
+        <li>paint pictures</li>
         <li>work with commands, files and folders</li>
         <li>write and save BASIC programs</li>
         <li>build your own programs in C</li>
@@ -198,7 +206,7 @@ pre{margin:.3em 0 1em;line-height:1.35;white-space:pre-wrap;overflow-wrap:anywhe
   <div class="row">
     <div class="head"><h2 class="display">How to use this book</h2></div>
     <div class="two cols">
-      <p>Chapter&nbsp;1 gets you started; read it first. Chapters 2 to&nbsp;4 can be read in any order. When a step asks you to type something, it is shown like this: <code>ls -l</code>. Press <kbd>Return</kbd> after each command.</p>
+      <p>Chapter&nbsp;1 gets you started; read it first. Chapters 2 to&nbsp;6 can be read in any order. When a step asks you to type something, it is shown like this: <code>ls -l</code>. Press <kbd>Return</kbd> after each command.</p>
       <p>The Appendix explains what to do if something goes wrong.</p>
     </div>
   </div>
@@ -214,8 +222,8 @@ pre{margin:.3em 0 1em;line-height:1.35;white-space:pre-wrap;overflow-wrap:anywhe
       <h2 class="display">Making a startup disk</h2>
       <p>Download one of these files. Both hold the same disk.</p>
       <div class="dl">
-        <a href="https://github.com/quelaque/Minux84/raw/claude/modest-goldberg-2zjcpk/dist/minux84-0.3.0-alpha.dsk"><b>minux84-0.3.0-alpha.dsk</b><span>400K disk image, for emulators</span></a>
-        <a href="https://github.com/quelaque/Minux84/raw/claude/modest-goldberg-2zjcpk/dist/minux84-0.3.0-alpha.image"><b>minux84-0.3.0-alpha.image</b><span>DiskCopy 4.2 image, for a real disk</span></a>
+        <a href="https://github.com/quelaque/Minux84/raw/claude/modest-goldberg-2zjcpk/dist/minux84-0.4.0-alpha.dsk"><b>minux84-0.4.0-alpha.dsk</b><span>400K disk image, for emulators</span></a>
+        <a href="https://github.com/quelaque/Minux84/raw/claude/modest-goldberg-2zjcpk/dist/minux84-0.4.0-alpha.image"><b>minux84-0.4.0-alpha.image</b><span>DiskCopy 4.2 image, for a real disk</span></a>
       </div>
     </div>
     <div class="c3">
@@ -230,7 +238,7 @@ pre{margin:.3em 0 1em;line-height:1.35;white-space:pre-wrap;overflow-wrap:anywhe
   <div class="row">
     <div class="head"><h2 class="display">Starting up</h2></div>
     <div class="c2">
-      <p>The disk drive reads for a few seconds and stops. Then the Minux84 computer appears in the middle of the screen, a box reads <i>Welcome to Minux84</i>, and the desktop opens.</p>
+      <p>The disk drive reads for a few seconds. The Minux84 computer appears in the middle of the screen while the drive stops, a box reads <i>Welcome to Minux84</i>, and the desktop opens.</p>
       <p>You can start typing as soon as the desktop opens.</p>
     </div>
     <div class="c3">
@@ -270,13 +278,13 @@ pre{margin:.3em 0 1em;line-height:1.35;white-space:pre-wrap;overflow-wrap:anywhe
       <h3 class="display">Point and click</h3>
       <p>You <i>point</i> by moving the mouse until the tip of the arrow is over something. You <i>click</i> by pressing and quickly releasing the mouse button.</p>
       <p>Click the Minux84 logo at the left of the menu bar and choose About Minux84. Click OK to close the box.</p>
-      <figure class="shot"><img src="img/about-crop.png" width="272" height="120" alt="The About Minux84 box with its OK button"></figure>
+      <figure class="shot"><img src="img/about-crop.png" width="272" height="136" alt="The About Minux84 box with its OK button"></figure>
     </div>
     <div class="c3">
       <h3 class="display">Press and choose</h3>
       <p>To use a menu, <i>press</i>: point to its title and hold the mouse button down. The menu appears. Move down to a command and release the button.</p>
       <p>Try the File menu. A <kbd>⌘</kbd> and a letter beside a command is its shortcut: hold down <kbd>⌘</kbd> and type the letter.</p>
-      <figure class="shot"><img src="img/menu-crop.png" width="250" height="130" alt="The File menu open, with Open highlighted and the command-key shortcuts at the right"></figure>
+      <figure class="shot"><img src="img/menu-crop.png" width="250" height="170" alt="The File menu open, with Open highlighted and the command-key shortcuts at the right"></figure>
       <p class="cap">Commands shown in grey are not available yet.</p>
     </div>
   </div>
@@ -297,13 +305,13 @@ pre{margin:.3em 0 1em;line-height:1.35;white-space:pre-wrap;overflow-wrap:anywhe
     <div class="head"><h2 class="display">Shutting down</h2></div>
     <div class="c2">
       <ol class="steps">
-        <li><b>Choose Shut Down from the Special menu.</b>Or type <code>shutdown</code>.</li>
+        <li><b>Choose Shut Down from the Special menu.</b>Or type <code>shutdown</code>. If you changed anything since you last saved, Minux84 saves it on the disk first.</li>
         <li><b>Switch off the Macintosh.</b>Wait until the box reads <i>You may now switch off your computer.</i></li>
       </ol>
     </div>
     <div class="c3">
       <p>To start again without switching off, choose Restart from the Special menu or type <code>reboot</code>.</p>
-      <p class="note">Your files are kept in memory. They are gone when you restart or switch off.</p>
+      <p class="note">Don't switch off without shutting down: changes since you last saved would be lost.</p>
     </div>
   </div>
   <div class="folio"><span>4</span><span>Chapter 1: Start Up Minux84</span><span></span></div>
@@ -319,11 +327,11 @@ pre{margin:.3em 0 1em;line-height:1.35;white-space:pre-wrap;overflow-wrap:anywhe
       <ol class="steps">
         <li><b>Double-click the Minux84 disk icon.</b>A window opens and shows the folders on the disk as icons.</li>
         <li><b>Double-click a folder to open it.</b>Each folder opens in its own window. Try <i>home</i>, then <i>user</i>.</li>
-        <li><b>Double-click a document to open it.</b>Its text appears in a window. Type to add to it; <kbd>Backspace</kbd> takes back the last character.</li>
+        <li><b>Double-click a document to open it.</b>Its text appears in a window where you can change it (see Chapter&nbsp;3).</li>
       </ol>
-      <p>Double-clicking a BASIC program (a <code>.bas</code> file) or a program in the <i>apps</i> folder runs it in the Terminal.</p>
+      <p>Double-clicking a picture (a <code>.pnt</code> file) opens it in Paint. A BASIC program (a <code>.bas</code> file) or a program in the <i>apps</i> folder runs.</p>
     </div>
-    <div class="c3"><figure class="shot"><img src="img/finder-crop.png" width="348" height="124" alt="Three Finder windows: the disk, home and user, with readme.txt selected"></figure>
+    <div class="c3"><figure class="shot"><img src="img/finder-crop.png" width="380" height="138" alt="Three Finder windows: the disk, home and user, with readme.txt selected"></figure>
       <p class="cap">A selected icon is shown in black.</p></div>
   </div>
   <hr>
@@ -340,7 +348,23 @@ pre{margin:.3em 0 1em;line-height:1.35;white-space:pre-wrap;overflow-wrap:anywhe
       <ul class="sq">
         <li>Choose New Folder from the File menu (<kbd>⌘N</kbd>) to make a folder in the active window.</li>
         <li>The View menu shows the active window's contents by Icon, by Name or by Size.</li>
+        <li>Choose Duplicate (<kbd>⌘D</kbd>) to make a copy of the selected document.</li>
       </ul>
+    </div>
+  </div>
+  <hr>
+  <div class="row">
+    <div class="head"><h2 class="display">Renaming and Get Info</h2></div>
+    <div class="c2">
+      <ol class="steps">
+        <li><b>Click an icon to select it.</b></li>
+        <li><b>Type the new name.</b>What you type replaces the old name. Press <kbd>Return</kbd>, or click somewhere else, when you're done.</li>
+      </ol>
+      <figure class="shot"><img src="img/rename-crop.png" width="348" height="106" alt="A Finder window with readme.txt being renamed to notes.txt"></figure>
+    </div>
+    <div class="c3">
+      <p>Choose Get Info from the File menu (<kbd>⌘I</kbd>) to see how big the selected item is, where it is and when it was last changed. Select the disk icon first to see how much room is left on the disk.</p>
+      <figure class="shot"><img src="img/getinfo-crop.png" width="292" height="204" alt="The Get Info box for readme.txt: its size, where it is and when it was changed"></figure>
     </div>
   </div>
   <div class="folio"><span></span><span>Opening disks, folders and documents</span><span>5</span></div>
@@ -368,13 +392,16 @@ pre{margin:.3em 0 1em;line-height:1.35;white-space:pre-wrap;overflow-wrap:anywhe
         <li>Click a window to bring it to the front.</li>
         <li>Drag a window by its title bar to move it.</li>
         <li>Click the close box at the left of the title bar to close it.</li>
+        <li>Drag the size box at the bottom right of a Finder or document window to make it bigger or smaller.</li>
       </ul>
     </div>
     <div class="c3">
       <dl class="terms">
         <dt>⌘O</dt><dd>Open the selected icon</dd>
         <dt>⌘W</dt><dd>Close the active window</dd>
+        <dt>⌘S</dt><dd>Save your work on the disk</dd>
         <dt>⌘N</dt><dd>New folder</dd>
+        <dt>⌘D, ⌘I</dt><dd>Duplicate; Get Info</dd>
         <dt>⌘T</dt><dd>Bring up the Terminal</dd>
       </dl>
     </div>
@@ -382,9 +409,119 @@ pre{margin:.3em 0 1em;line-height:1.35;white-space:pre-wrap;overflow-wrap:anywhe
   <div class="folio"><span>6</span><span>Chapter 2: Use the Finder</span><span></span></div>
 </section>
 
-<!-- chapter 3 -->
-<section class="sheet" id="ch2" aria-label="Chapter 3">
+<!-- chapter 3: write and save -->
+<section class="sheet" id="write" aria-label="Chapter 3">
   <div class="tab">Chapter 3</div>
+  <div class="row">
+    <div class="head"><h1 class="display">Write and<br>Save</h1></div>
+    <div class="c2">
+      <h2 class="display">Typing and selecting</h2>
+      <p>Choose Note Pad from the menu under the Minux84 logo, or double-click a document. A blinking line, the <i>insertion point</i>, shows where your typing goes. Words that don't fit move down to the next line by themselves; press <kbd>Return</kbd> only to start a new paragraph.</p>
+      <ul class="sq">
+        <li>Click to move the insertion point.</li>
+        <li>Drag across text to select it. Double-click a word to select it. Hold down <kbd>Shift</kbd> and click to make a selection longer.</li>
+        <li>Typing replaces what is selected; <kbd>Backspace</kbd> removes it.</li>
+      </ul>
+    </div>
+    <div class="c3">
+      <figure class="shot"><img src="img/notepad-crop.png" width="288" height="166" alt="The Note Pad with two lines of text selected"></figure>
+      <p class="cap">Selected text is shown white on black. The scroll bar at the right moves through a long text.</p>
+    </div>
+  </div>
+  <hr>
+  <div class="row">
+    <div class="head"><h2 class="display">Cut, Copy and Paste</h2></div>
+    <div class="c2">
+      <ol class="steps">
+        <li><b>Select the text you want to move or copy.</b></li>
+        <li><b>Choose Cut or Copy from the Edit menu.</b>Cut takes the text away; Copy leaves it. Either way it goes to the <i>Clipboard</i>.</li>
+        <li><b>Click where the text should go, and choose Paste.</b>You can paste it again and again, and into another document.</li>
+      </ol>
+    </div>
+    <div class="c3"><figure class="shot"><img src="img/editor-crop.png" width="336" height="230" alt="The Edit menu over the Note Pad, with Cut, Copy, Clear and Select All available"></figure></div>
+  </div>
+  <div class="folio"><span></span><span>Typing and selecting</span><span>7</span></div>
+</section>
+
+<section class="sheet" aria-label="Chapter 3, saving">
+  <div class="row" style="margin-top:0">
+    <div class="head"><h2 class="display">Saving your work</h2></div>
+    <div class="c2">
+      <p>While you work, your files are in the Macintosh's memory. <i>Saving</i> copies all of them to the disk at once, so they are there the next time you start up.</p>
+      <ol class="steps">
+        <li><b>Choose Save from the File menu.</b>Or press <kbd>⌘S</kbd>, or type <code>sync</code> in the Terminal.</li>
+        <li><b>Wait while the disk drive works.</b>The pointer becomes an hourglass for a few seconds.</li>
+      </ol>
+      <p>Shut Down and Restart save for you when something has changed.</p>
+    </div>
+    <div class="c3">
+      <p><b>How much fits.</b> About 10,000 characters for all your files together, and up to 48 files and folders. Select the disk and choose Get Info, or type <code>df</code>, to see what is left.</p>
+      <p><b>If the disk is locked</b>, its write-protect tab is open. Your files stay in memory; eject the disk, close the tab and save again.</p>
+      <p><b>The Clipboard</b> is saved with your files, so what you copied is still there after you restart.</p>
+    </div>
+  </div>
+  <div class="folio"><span>8</span><span>Chapter 3: Write and Save</span><span></span></div>
+</section>
+
+<!-- chapter 4: paint -->
+<section class="sheet" id="paint" aria-label="Chapter 4">
+  <div class="tab">Chapter 4</div>
+  <div class="row">
+    <div class="head"><h1 class="display">Paint a<br>Picture</h1></div>
+    <div class="c2">
+      <h2 class="display">Starting Paint</h2>
+      <p>Type <code>paint</code> in the Terminal, or open the <i>apps</i> folder and double-click <i>paint</i>. Paint fills the screen with a blank picture, the tools at the left and the patterns at the bottom.</p>
+      <ol class="steps">
+        <li><b>Click a tool.</b>The tool you're using is shown in black.</li>
+        <li><b>Click a pattern.</b>The big box at the left shows the pattern you're using.</li>
+        <li><b>Drag in the picture to draw.</b></li>
+      </ol>
+    </div>
+    <div class="c3">
+      <p>Made a mistake? Choose Undo from the Edit menu (<kbd>⌘Z</kbd>) to take back the last thing you did; choose it again to put it back. Erase All starts over with a blank picture.</p>
+      <p>Choose Quit from the File menu (<kbd>⌘Q</kbd>) to go back to the desktop.</p>
+    </div>
+  </div>
+  <figure class="shot" style="margin:22px 0 0"><img src="img/paint.png" width="512" height="342" alt="Paint with a patterned rectangle, a black oval, a line and some spray"></figure>
+  <div class="folio"><span></span><span>Starting Paint</span><span>9</span></div>
+</section>
+
+<section class="sheet" aria-label="Chapter 4, tools">
+  <div class="row" style="margin-top:0">
+    <div class="head"><h2 class="display">The tools and patterns</h2><p>From the top left, row by row.</p></div>
+    <div class="two">
+      <dl class="terms prose">
+        <dt>Pencil</dt><dd>Draws thin lines. Starting on a black dot, it draws in white.</dd>
+        <dt>Brush</dt><dd>Paints a wide stroke in the pattern.</dd>
+        <dt>Eraser</dt><dd>Rubs out to white.</dd>
+        <dt>Spray can</dt><dd>Sprays dots of the pattern; hold still to make it darker.</dd>
+        <dt>Line</dt><dd>Drag from one end to the other.</dd>
+        <dt>Paint bucket</dt><dd>Fills the white area you click in with the pattern.</dd>
+        <dt>Rectangle, filled rectangle</dt><dd>Drag from one corner to the opposite corner.</dd>
+        <dt>Oval, filled oval</dt><dd>Drag the box the oval should fit in.</dd>
+      </dl>
+    </div>
+  </div>
+  <hr>
+  <div class="row">
+    <div class="head"><h2 class="display">Saving a picture</h2></div>
+    <div class="c2">
+      <ol class="steps">
+        <li><b>Choose Save from the File menu.</b>The first time, type a name ending in <code>.pnt</code> and click OK.</li>
+        <li><b>Wait for the disk drive.</b>Paint saves the picture and then the disk, so it is kept.</li>
+      </ol>
+    </div>
+    <div class="c3">
+      <p>Open opens a picture you saved; Save As saves under another name; New starts a blank one. If the picture has changes you haven't saved, Paint asks before it throws them away.</p>
+      <p>A picture takes from a few hundred characters to a few thousand of the room on the disk, depending on how much is in it.</p>
+    </div>
+  </div>
+  <div class="folio"><span>10</span><span>Chapter 4: Paint a Picture</span><span></span></div>
+</section>
+
+<!-- chapter 5: the Terminal -->
+<section class="sheet" id="ch2" aria-label="Chapter 5">
+  <div class="tab">Chapter 5</div>
   <div class="row">
     <div class="head"><h1 class="display">Work in the<br>Terminal</h1></div>
     <div class="c2">
@@ -405,7 +542,7 @@ pre{margin:.3em 0 1em;line-height:1.35;white-space:pre-wrap;overflow-wrap:anywhe
         <li><code>cd ..</code> goes back out</li>
         <li><code>pwd</code> shows where you are</li>
       </ul>
-      <p>A file holds up to 320 characters, and the disk in memory holds up to 32 files and folders.</p>
+      <p>Type <code>sync</code> to save your files on the disk.</p>
     </div>
   </div>
   <hr>
@@ -418,10 +555,10 @@ cat notes/todo.txt</pre>
     </div>
     <div class="c3"><figure class="shot"><img src="img/files-crop.png" width="416" height="164" alt="The Terminal after making a folder, saving a note in it and reading it back"></figure></div>
   </div>
-  <div class="folio"><span></span><span>Typing a command</span><span>7</span></div>
+  <div class="folio"><span></span><span>Typing a command</span><span>11</span></div>
 </section>
 
-<section class="sheet" aria-label="Chapter 3, commands">
+<section class="sheet" aria-label="Chapter 5, commands">
   <div class="row" style="margin-top:0">
     <div class="head"><h2 class="display">Commands at a glance</h2><p>Type <code>help</code> to see this list on the screen.</p></div>
     <div class="two">
@@ -436,21 +573,22 @@ cat notes/todo.txt</pre>
         <dt>clear</dt><dd>Clears the Terminal window</dd>
         <dt>date, uptime</dt><dd>Shows the time and how long the computer has been on</dd>
         <dt>uname [-a], neofetch</dt><dd>Shows information about the system</dd>
-        <dt>free, df, ps</dt><dd>Shows memory, files in use and running tasks</dd>
+        <dt>free, df, ps</dt><dd>Shows memory, room on the disk and running tasks</dd>
+        <dt>sync</dt><dd>Saves your files on the disk</dd>
         <dt>history, dmesg</dt><dd>Shows your last 8 commands, or the start-up messages</dd>
-        <dt>basic [file]</dt><dd>Starts BASIC, or runs a BASIC program</dd>
+        <dt>basic [file], paint [file]</dt><dd>Starts BASIC or Paint, with a program or a picture</dd>
         <dt>about, help</dt><dd>Shows the About box or the command list</dd>
         <dt>reboot, shutdown</dt><dd>Restarts or shuts down</dd>
       </dl>
-      <p style="margin-top:14px">Programs in the <code>/apps</code> folder run when you type their name: <code>hello</code> and <code>sketch</code> come on the disk.</p>
+      <p style="margin-top:14px">Programs in the <code>/apps</code> folder run when you type their name: <code>basic</code>, <code>paint</code>, <code>hello</code> and <code>sketch</code> come on the disk. A program is read from the disk each time you run it, so the drive works for a moment first.</p>
     </div>
   </div>
-  <div class="folio"><span>8</span><span>Chapter 3: Work in the Terminal</span><span></span></div>
+  <div class="folio"><span>12</span><span>Chapter 5: Work in the Terminal</span><span></span></div>
 </section>
 
-<!-- chapter 3 -->
-<section class="sheet" id="ch3" aria-label="Chapter 4">
-  <div class="tab">Chapter 4</div>
+<!-- chapter 6: BASIC -->
+<section class="sheet" id="ch3" aria-label="Chapter 6">
+  <div class="tab">Chapter 6</div>
   <div class="row">
     <div class="head"><h1 class="display">Program in<br>BASIC</h1></div>
     <div class="c2">
@@ -458,7 +596,7 @@ cat notes/todo.txt</pre>
       <p>Two programs come on the disk. Type</p>
       <pre>basic hello.bas
 basic guess.bas</pre>
-      <p>The second is a number-guessing game. Hold down <kbd>⌘</kbd> and press <kbd>.</kbd> to stop a program at any time.</p>
+      <p>The second is a number-guessing game. Hold down <kbd>⌘</kbd> and press <kbd>.</kbd> to stop a program at any time. Or double-click a <code>.bas</code> file in the Finder.</p>
     </div>
     <div class="c3"><figure class="shot"><img src="img/basic-crop.png" width="416" height="194" alt="hello.bas running, then a short program typed into BASIC and run"></figure></div>
   </div>
@@ -478,15 +616,15 @@ basic guess.bas</pre>
       <h2 class="display">Saving your program</h2>
       <ol class="steps">
         <li><b>Type SAVE and a name.</b><pre>SAVE "squares.bas"</pre></li>
-        <li><b>Type BYE to leave BASIC.</b>Later, type <code>basic squares.bas</code> to run it, or <code>LOAD</code> it inside BASIC to change it.</li>
+        <li><b>Type BYE to leave BASIC.</b>Later, type <code>basic squares.bas</code> to run it, or <code>LOAD</code> it inside BASIC to change it. Choose Save in the File menu to keep it on the disk.</li>
       </ol>
       <p>Lines without a number run at once: <code>PRINT 7*6</code> prints 42.</p>
     </div>
   </div>
-  <div class="folio"><span></span><span>Running a program</span><span>9</span></div>
+  <div class="folio"><span></span><span>Running a program</span><span>13</span></div>
 </section>
 
-<section class="sheet" aria-label="Chapter 4, BASIC at a glance">
+<section class="sheet" aria-label="Chapter 6, BASIC at a glance">
   <div class="row" style="margin-top:0">
     <div class="head"><h2 class="display">BASIC at a glance</h2><p>Variables are the letters A to Z. They hold whole numbers.</p></div>
     <div class="two">
@@ -504,12 +642,12 @@ basic guess.bas</pre>
       </dl>
     </div>
   </div>
-  <div class="folio"><span>10</span><span>Chapter 4: Program in BASIC</span><span></span></div>
+  <div class="folio"><span>14</span><span>Chapter 6: Program in BASIC</span><span></span></div>
 </section>
 
-<!-- chapter 4 -->
-<section class="sheet" id="ch4" aria-label="Chapter 5">
-  <div class="tab">Chapter 5</div>
+<!-- chapter 7: programming -->
+<section class="sheet" id="ch4" aria-label="Chapter 7">
+  <div class="tab">Chapter 7</div>
   <div class="row">
     <div class="head"><h1 class="display">Write Your<br>Own Programs</h1></div>
     <div class="c2">
@@ -520,7 +658,7 @@ basic guess.bas</pre>
         <li>Python 3</li>
       </ul>
       <div class="dl">
-        <a href="https://github.com/quelaque/Minux84/raw/claude/modest-goldberg-2zjcpk/dist/minux84-sdk-0.3.0-alpha.zip"><b>minux84-sdk-0.3.0-alpha.zip</b><span>Header, libraries, examples and disk tools</span></a>
+        <a href="https://github.com/quelaque/Minux84/raw/claude/modest-goldberg-2zjcpk/dist/minux84-sdk-0.4.0-alpha.zip"><b>minux84-sdk-0.4.0-alpha.zip</b><span>Header, libraries, examples and disk tools</span></a>
       </div>
     </div>
     <div class="c3">
@@ -548,13 +686,13 @@ int main(const m84_api *os,
     </div>
     <div class="c3">
       <p>There is no C library. Everything your program does goes through <code>os</code>, which Minux84 passes to <code>main</code>.</p>
-      <p>A program can be up to 16K, code and data together. The file name is the command name.</p>
+      <p>A program can be up to 16K, code and data together. The file name is the command name. Paint and BASIC are built this way; their source is in the SDK's <code>examples</code> folder.</p>
     </div>
   </div>
-  <div class="folio"><span></span><span>Before you begin</span><span>11</span></div>
+  <div class="folio"><span></span><span>Before you begin</span><span>15</span></div>
 </section>
 
-<section class="sheet" aria-label="Chapter 5, what your program can do">
+<section class="sheet" aria-label="Chapter 7, what your program can do">
   <div class="row" style="margin-top:0">
     <div class="head"><h2 class="display">What your program can do</h2><p>The SDK's README lists every call with its arguments.</p></div>
     <div class="two">
@@ -566,12 +704,17 @@ int main(const m84_api *os,
         <dt>text</dt><dd>Draws text anywhere on the screen</dd>
         <dt>mouse, button</dt><dd>Where the pointer is; whether the button is down</dd>
         <dt>ticks, random, beep</dt><dd>A clock in 1/60 s; a random number; a screen flash</dd>
-        <dt>fread, fwrite</dt><dd>Reads and writes files</dd>
+        <dt>fread, fwrite, fread_at, fappend</dt><dd>Reads and writes files, whole or in pieces</dd>
+        <dt>sync</dt><dd>Saves the files on the disk</dd>
         <dt>screen, redraw</dt><dd>The screen's memory; repaints the desktop</dd>
+        <dt>text2, textwidth</dt><dd>Text in the system font, the small font or the Terminal's</dd>
+        <dt>alert, ask</dt><dd>An alert box; a box that asks for a name</dd>
+        <dt>menubar, menuselect</dt><dd>Your program's own menus</dd>
+        <dt>pollkey2, brk, busy</dt><dd>Keys with <kbd>⌘</kbd>; <kbd>⌘.</kbd> to stop; the hourglass</dd>
       </dl>
     </div>
   </div>
-  <div class="folio"><span>12</span><span>Chapter 5: Write Your Own Programs</span><span></span></div>
+  <div class="folio"><span>16</span><span>Chapter 7: Write Your Own Programs</span><span></span></div>
 </section>
 
 <!-- appendix -->
@@ -584,7 +727,8 @@ int main(const m84_api *os,
         <dt>A disk with a question mark appears</dt><dd>The Macintosh did not find a startup disk. Check that it is a 400K disk and that it went all the way in.</dd>
         <dt>The screen shows lines of numbers</dt><dd>Minux84 stopped because of an error. Take a picture of the screen and report it; see below.</dd>
         <dt><code>command not found</code></dt><dd>Check the spelling. Type <code>help</code> for the list.</dd>
-        <dt><code>No space left on device</code></dt><dd>Remove files you no longer need with <code>rm</code>.</dd>
+        <dt><code>No space left on device</code>, <i>The disk is full</i></dt><dd>Throw away files you no longer need and empty the Trash.</dd>
+        <dt><i>Your files were not saved</i></dt><dd>The disk is locked or could not be written. Your work is still in memory: don't switch off. Unlock the disk and choose Save again.</dd>
         <dt><code>?SYNTAX ERROR IN 20</code></dt><dd>Line 20 of your BASIC program has a mistake. Type <code>LIST</code> to check it.</dd>
       </dl>
     </div>
@@ -595,7 +739,7 @@ int main(const m84_api *os,
     <div class="two">
       <figure class="shot"><img src="img/crash-crop.png" width="512" height="50" alt="The error screen: four lines of hexadecimal numbers" style="width:100%"></figure>
       <dl class="terms" style="margin-top:14px">
-        <dt>Line 1</dt><dd>The stage, where Minux84 sits in memory, and four ROM pointers. Stage <code>4001</code> to <code>4006</code> is the system starting; <code>E</code> means not enough memory; <code>D000…</code> a disk error.</dd>
+        <dt>Line 1</dt><dd>The stage, where Minux84 sits in memory, and four ROM pointers. Stage <code>4001</code> to <code>4006</code> is the system starting (<code>4002</code>: waiting for the disk drive to stop); <code>E</code> means not enough memory; <code>D000…</code> a disk error.</dd>
         <dt>Lines 2–3</dt><dd>The processor's registers D0 to D7 and A0 to A5</dd>
         <dt>Line 4</dt><dd>Register A6, the error number, and what the processor was doing</dd>
       </dl>
@@ -615,7 +759,8 @@ int main(const m84_api *os,
       <dl class="terms">
         <dt>Disk</dt><dd>One 400K disk</dd>
         <dt>Screen</dt><dd>512 × 342, black and white</dd>
-        <dt>System</dt><dd>37K of code, 56K in memory</dd>
+        <dt>System</dt><dd>44K of code, 47K in memory</dd>
+        <dt>Your files</dt><dd>12K on the disk, up to 48</dd>
       </dl>
     </div>
   </div>
@@ -623,7 +768,7 @@ int main(const m84_api *os,
     <div class="head"></div>
     <div class="two"><h2 class="display" style="margin-top:20px">Congratulations!</h2><p>You've finished this book. The README and the SDK's README on the source page have the details.</p></div>
   </div>
-  <div class="folio"><span></span><span>If Something Goes Wrong</span><span>13</span></div>
+  <div class="folio"><span></span><span>If Something Goes Wrong</span><span>17</span></div>
 </section>
 
 <!-- back -->
