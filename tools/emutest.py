@@ -43,6 +43,7 @@ ap.add_argument("--elf", default="build/kernel.elf", help="kernel ELF, to check 
 ap.add_argument("--wait", type=int, default=300,
                 help="slices (about 1/60 s each) after start before typing: the start-up screen")
 ap.add_argument("--dump", default="", help="kernel symbols to print at the end, e.g. nwz,wz:8")
+ap.add_argument("--trace", default="", help="kernel functions to log with their first stack arguments, e.g. menu_action,click")
 ap.add_argument("--save-disk", default="", help="write the floppy, with what the kernel saved, to this file")
 ap.add_argument("--motor-timeout", type=int, default=90, help="ticks before the ROM's driver switches the floppy off")
 ap.add_argument("--absmouse", action="store_true",
@@ -78,6 +79,21 @@ for tok in re.split(r"(@\d+,\d+(?:>\d+,\d+)?[;^.])", a.keys.encode("latin-1", "b
             script += [("key", 0x38 << 1 | 1), ("key", code << 1 | 1), ("key", code << 1 | 0x81), ("key", 0x38 << 1 | 0x81)]
         else:
             sys.exit("can't type %r" % ch)
+
+
+def elf_symbols(path):
+    d = open(path, "rb").read()
+    shoff, = struct.unpack_from(">I", d, 0x20); shentsize, shnum, _ = struct.unpack_from(">HHH", d, 0x2E)
+    secs = [struct.unpack_from(">10I", d, shoff + i * shentsize) for i in range(shnum)]
+    syms = {}
+    for sh in secs:
+        if sh[1] != 2: continue                           # SHT_SYMTAB
+        strtab = secs[sh[6]]
+        for i in range(sh[5] // 16):
+            name, value = struct.unpack_from(">II", d, sh[4] + i * 16)
+            n = d[strtab[4] + name:d.index(b"\0", strtab[4] + name)].decode()
+            syms[n] = value
+    return syms
 
 # ---- machine --------------------------------------------------------------
 RAM = a.mem * 1024
@@ -181,10 +197,14 @@ def via_tick():
 def mouse_step():
     """Move one quadrature step toward the script's goto target."""
     if not script or script[0][0] not in ("goto", "button") or st["slice"] < a.wait: return
+    # a hand on a mouse: at most 16 steps a tick, and a button stays put for 2 ticks
+    if mouse.get("tick") != st["slice"]: mouse["tick"] = st["slice"]; mouse["budget"] = 16
+    if mouse["budget"] <= 0: return
+    mouse["budget"] -= 1
     item = script[0]
     if item[0] == "button":
-        if mouse.get("held", 0) < 4: mouse["held"] = mouse.get("held", 0) + 1; return
-        mouse["held"] = 0; mouse["btn"] = item[1]; script.pop(0); return
+        if st["slice"] - mouse.get("since", -9) < 2: return
+        mouse["since"] = st["slice"]; mouse["btn"] = item[1]; script.pop(0); return
     _, tx, ty = item
     if a.absmouse:                                       # jump there via low memory
         mouse["x"], mouse["y"] = tx, ty
@@ -199,7 +219,7 @@ def mouse_step():
         mouse["y1"] ^= 1; mouse["y2"] = mouse["y1"] if d > 0 else mouse["y1"] ^ 1
         mouse["y"] += d
     else:
-        script.pop(0)
+        script.pop(0); mouse["since"] = max(mouse.get("since", -9), st["slice"] - 1)
 
 # Z8530: writes to a control port alternate between the register pointer (in
 # WR0) and the register it points at. RR0's DCD bit is latched while DCD's
@@ -340,6 +360,17 @@ def block(uc, addr, size, _):
     if BUDGET["left"] <= 0: uc.emu_stop()
 from unicorn import UC_HOOK_BLOCK
 mu.hook_add(UC_HOOK_BLOCK, block)
+if a.trace:                      # the loader's placement of the kernel, worked out ahead
+    from unicorn import UC_HOOK_CODE
+    bb = bytes(disk[:1024]); i = bb.find(struct.pack(">I", 0x12000))
+    kmem, = struct.unpack_from(">I", bb, i - 4)
+    kb = (((BUFPTR & ~0xFF) - 0x4200) - kmem) & ~0xFF
+    syms = elf_symbols(a.elf)
+    def tracer(uc, addr, size, n):
+        sp = uc.reg_read(UC_M68K_REG_A7)
+        print("slice %d mouse %d,%d btn %d: %s(%s)" % (st["slice"], mouse["x"], mouse["y"], mouse["btn"], n, ", ".join(str(struct.unpack(">i", mu.mem_read(sp + 4 * k, 4))[0]) for k in range(1, 4))))
+    for n in a.trace.split(","):
+        if n in syms: mu.hook_add(UC_HOOK_CODE, tracer, n, kb + syms[n], kb + syms[n])
 mu.reg_write(UC_M68K_REG_A7, ROMSTACK)
 mu.reg_write(UC_M68K_REG_SR, 0x2000)
 pc = bootbuf + 2
@@ -361,20 +392,6 @@ for i in range(a.slices):
     if not script:
         if st["idle_from"] is None: st["idle_from"] = i
         elif i - st["idle_from"] > 300: st["stop"] = "idle"; break
-
-def elf_symbols(path):
-    d = open(path, "rb").read()
-    shoff, = struct.unpack_from(">I", d, 0x20); shentsize, shnum, _ = struct.unpack_from(">HHH", d, 0x2E)
-    secs = [struct.unpack_from(">10I", d, shoff + i * shentsize) for i in range(shnum)]
-    syms = {}
-    for sh in secs:
-        if sh[1] != 2: continue                           # SHT_SYMTAB
-        strtab = secs[sh[6]]
-        for i in range(sh[5] // 16):
-            name, value = struct.unpack_from(">II", d, sh[4] + i * 16)
-            n = d[strtab[4] + name:d.index(b"\0", strtab[4] + name)].decode()
-            syms[n] = value
-    return syms
 
 mouse_ok = None
 try:

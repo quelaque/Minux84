@@ -5,11 +5,11 @@ A small Unix-like desktop operating system for the original 1984 Macintosh
 
 ![Minux84 desktop](docs/img/desk.png)
 
-**Version 0.3.0-alpha**. Download from the [`dist/`](dist) folder:
+**Version 0.4.0-alpha**. Download from the [`dist/`](dist) folder:
 
-* [`minux84-0.3.0-alpha.dsk`](dist/minux84-0.3.0-alpha.dsk): raw 400K floppy image (emulators)
-* [`minux84-0.3.0-alpha.image`](dist/minux84-0.3.0-alpha.image): DiskCopy 4.2 image (writing real floppies)
-* [`minux84-sdk-0.3.0-alpha.zip`](dist/minux84-sdk-0.3.0-alpha.zip): SDK for writing your own apps
+* [`minux84-0.4.0-alpha.dsk`](dist/minux84-0.4.0-alpha.dsk): raw 400K floppy image (emulators)
+* [`minux84-0.4.0-alpha.image`](dist/minux84-0.4.0-alpha.image): DiskCopy 4.2 image (writing real floppies)
+* [`minux84-sdk-0.4.0-alpha.zip`](dist/minux84-sdk-0.4.0-alpha.zip): SDK for writing your own apps
 * [`SHA256SUMS`](dist/SHA256SUMS)
 
 ## About the name
@@ -18,34 +18,41 @@ Minux84 means "mini Unix for the 1984 Macintosh". It was called Linux84 up to
 0.1.6. It does **not** run the Linux kernel. Mainline Linux can run on a 68000
 without an MMU, but it needs about 4 MB of RAM: [Nugget Linux](https://github.com/ActionRetro/nugget-linux)
 does this on a 4 MB Macintosh Plus. The 1984 Macintosh has 128 KB. Minux84 is
-its own 24 KB kernel that brings a Unix look and command set to that machine.
+its own 44 KB kernel that brings a Unix look and command set to that machine.
 
 ## Features
 
-* Boots from floppy with its own boot blocks. The kernel and apps are loaded
-  through the ROM floppy driver.
-* The Minux84 logo: a compact computer with a `>_` prompt on its screen
-  (`docs/logo.txt`, `src/logo.h`), in the menu bar, the start-up screen and About.
-* **A System 1 style desktop**:
-  * overlapping windows you drag by the title bar and close with the close box;
-    the active one has the striped title bar
-  * a **Finder**: double-click the disk to see folders as icons (or by name, or
-    by size), double-click a folder to open it, a document to edit it, a `.bas`
-    program or an app to run it; drag icons into folders or onto the Trash, and
-    Special > Empty Trash (with a confirmation box); File > New Folder
-  * **desk accessories** in the logo menu: Calculator, Note Pad, Alarm Clock,
-    Puzzle and Control Panel (desktop pattern)
-  * menus with command-key shortcuts (⌘O, ⌘W, ⌘N, ⌘T), shown in the menus
-  * the Terminal is a window like the others: move it, close it, reopen it
-    from the File menu or the Terminal icon
-* Shell commands: `ls [-l] cd pwd cat head echo touch mkdir rmdir rm [-r] cp mv
-  wc clear uname [-a] whoami hostname date uptime free df ps dmesg neofetch
-  history about reboot shutdown help`. Redirect output with `>` and `>>`.
-* **Minux84 BASIC**, an integer BASIC with `PRINT INPUT LET IF/THEN GOTO GOSUB
-  RETURN FOR/NEXT/STEP END REM CLS BEEP RND() ABS()` and `NEW LIST RUN SAVE LOAD`.
-* **SDK**: write apps in C (`sdk/`). Apps on the floppy show up in `/apps` and
-  run by name.
-* RAM filesystem: `/bin /etc /home/user /apps /tmp /dev`.
+* Boots from a floppy with its own boot blocks, on a Macintosh with 128K or more.
+* **Your files are kept on the floppy.** They live in a 12K data area that the
+  boot code reads into memory. File > Save (or `sync` in the Terminal) writes it
+  back, and Restart and Shut Down save first. Files can be any size up to the
+  free space (`df`, or Get Info on the disk).
+* **A System 1 style desktop** in proportional fonts:
+  * overlapping windows: drag by the title bar, close with the close box,
+    resize with the size box
+  * the **Finder**: icons or lists (by name, by size), open folders and
+    documents by double-clicking, drag icons into folders or onto the Trash,
+    Empty Trash, New Folder; select an icon and type to **rename** it;
+    **Get Info** (⌘I) and **Duplicate** (⌘D)
+  * **text editing** in documents and the Note Pad: click for the insertion
+    point, drag or Shift-click to select, double-click a word; **Cut, Copy,
+    Paste, Clear, Select All** through the Clipboard; scroll bars
+  * **desk accessories**: Calculator, Note Pad, Alarm Clock, Puzzle and Control
+    Panel (the desktop pattern, which is saved with your files)
+  * menus with command-key shortcuts, check marks and dimmed items; alerts and
+    dialogs with rounded buttons; the hourglass pointer while the disk works
+* **Apps are read from the floppy when you run them** (16K each), as the
+  original system loaded programs:
+  * **Paint**: pencil, brush, eraser, spray can, line, paint bucket,
+    rectangles and ovals, twelve patterns, Undo; saves `.pnt` pictures
+  * **BASIC**: an integer BASIC (`PRINT INPUT LET IF/THEN GOTO GOSUB RETURN
+    FOR/NEXT/STEP END REM CLS BEEP RND() ABS()`, `NEW LIST RUN SAVE LOAD FILES`)
+  * `hello` and `sketch`, two small SDK examples
+* The Terminal: `ls [-l] cd pwd cat head echo touch mkdir rmdir rm [-r] cp mv
+  wc clear uname [-a] whoami hostname date uptime free df sync ps dmesg
+  neofetch history about reboot shutdown help`, and `>`/`>>` redirection.
+* **SDK** (`sdk/`): write apps in C. API version 2 adds the system fonts,
+  alerts, a text-entry dialog, app menus, saving and more.
 
 ## Build
 
@@ -65,9 +72,9 @@ shell and BASIC in your terminal.
 
 ## Run
 
-* **Emulator:** open `minux84-0.3.0-alpha.dsk` in a 68000 Macintosh emulator
+* **Emulator:** open `minux84-0.4.0-alpha.dsk` in a 68000 Macintosh emulator
   such as Mini vMac. You need your own Macintosh ROM file.
-* **Real Macintosh:** write `minux84-0.3.0-alpha.image` to a 400K floppy with
+* **Real Macintosh:** write `minux84-0.4.0-alpha.image` to a 400K floppy with
   a flux tool (Greaseweazle, FluxEngine) and start the Mac with it inserted.
 
 ## How it boots
@@ -76,19 +83,28 @@ shell and BASIC in your terminal.
 2. `bbVersion` in the boot blocks is `0x4417`. The `0x44` tells the ROM to run
    our boot code instead of looking for a System file.
 3. The boot code places the kernel just below `BufPtr` (the top of memory the
-   ROM has not reserved), above the system heap. It reads the kernel and all
-   apps with the ROM floppy driver (`_Read`), relocates the kernel and starts it.
-4. The kernel takes the machine over. It masks interrupts and turns off the
-   VIA interrupts and the floppy motor. From then on it makes **no ROM calls**.
-   It drives the hardware itself:
+   ROM has not reserved), above the system heap. With the ROM floppy driver
+   (`_Read`) it reads the kernel, the app directory and the files' data area,
+   relocates the kernel and starts it.
+4. The kernel lets the ROM switch the floppy motor off, then takes the machine
+   over: it masks interrupts and drives the hardware itself:
    * the keyboard (M0110 protocol on the VIA shift register)
    * the mouse (quadrature on the SCC DCD inputs and VIA port B, or the
      `MTemp`/`RawMouse` globals that emulators with an absolute mouse write)
    * time (the VIA's 60 Hz VBL and 1 Hz flags)
+5. For a floppy transfer (saving files, loading an app) it hands the machine
+   back to the ROM for a moment, as the original system kept its disk driver
+   in ROM: the ROM's interrupt handlers may post no events (`SysEvtMask` 0,
+   since there is no event queue) and draw no pointer (`CrsrBusy`), the
+   keyboard stays ours, and the kernel waits for the driver to switch the
+   motor off before taking the machine again.
 
 The approach follows [Nugget Linux](https://github.com/ActionRetro/nugget-linux),
 which runs on a real Mac Plus. Its keyboard and mouse drivers were the
 reference for the hardware sequences (Minux84's code is its own).
+
+The desktop's fonts come from the X11 75 dpi bitmap fonts (Adobe/DEC, see
+`third_party/README.md`).
 
 ## Testing
 
@@ -96,25 +112,30 @@ reference for the hardware sequences (Minux84's code is its own).
 make host
 ```
 ```bash
+python3 tools/regress.py build/minux84.dsk /tmp/shots
+```
+```bash
 python3 tools/emutest.py build/minux84.dsk shot.png --mem 128 --keys 'ls\nhello\nAda\n'
 ```
 
-`make host` builds a test harness that runs the shell and BASIC in your terminal.
+`make host` builds a test harness that runs the shell in your terminal.
 `tools/emutest.py` boots the real disk image on an emulated 68000 (Unicorn,
-`pip install unicorn pillow`). It models:
+`pip install unicorn pillow`), types keys, moves and clicks the mouse, and
+saves the screen. `tools/regress.py` runs some twenty such scenarios in
+parallel (128K, 512K and 4 MB, quadrature and absolute mouse, saving and
+booting the saved floppy again) and makes a contact sheet. The emulator models:
 
-* the ROM at boot: low-memory globals and `_Read`
+* the ROM: low-memory globals, `_Read` and `_Write`, and its level-1 interrupt
+  handler (Ticks, Time, the floppy driver's motor timer)
 * the 6522 VIA, with an M0110 keyboard on its shift register
 * the Z8530 SCC's DCD latch, with a quadrature mouse
-* the IWM
+* the IWM's motor lines and status register
 
-It types keys, moves and clicks the mouse, and saves the screen. The run fails
-if any of these happens:
-
-* any other ROM call
-* a misaligned word/long access
-* a write to the ROM's heap, stack or reserved memory
-* a mismatch between the kernel's mouse position and the mouse
+A run fails on anything that would crash or confuse a real Mac: a misaligned
+word or long access, a write to the ROM's heap, stack or reserved memory, a
+disk call with interrupts off, an event the ROM would post with no event
+queue, the ROM's pointer drawn over our screen, the motor switched off behind
+the driver's back, or a mouse position that differs from the mouse.
 
 ## Status
 
@@ -158,17 +179,24 @@ History:
   number of instructions could land between a compare and its branch, and
   Unicorn then resumed with the wrong condition codes; slices now end at basic
   blocks.
+* **0.4.0**: files are kept on the floppy (a data area the kernel writes back
+  through the ROM floppy driver); proportional fonts; text editing with the
+  Clipboard; resizable windows; Finder rename, Get Info and Duplicate; Paint;
+  BASIC and apps are read from the floppy when run (the kernel needs 47K
+  instead of 56K); SDK API version 2. Not yet tried on a real Mac: the saving
+  path depends on how the ROM's floppy driver behaves, which the emulator only
+  models.
 
 If it still crashes, Minux84 shows its own crash screen in place of a Sad Mac:
 
 | Line | Contents |
 | --- | --- |
-| 1 | stage, kernel base, original BufPtr, SysZone, ApplZone, SonyVars |
+| 1 | stage, kernel base, original BufPtr, SysZone, end of the system heap, SonyVars |
 | 2 | D0–D6 |
 | 3 | D7, A0–A5 |
 | 4 | A6, vector number, then the CPU exception frame |
 
-Stages: `2` loader, `3` relocating, `4xxx` kernel step (`4001` = taking over the
+Stages: `2` loader, `3` relocating, `4xxx` kernel step (`4002` = taking over the
 machine), `E` not enough memory, `D000xxxx` disk read error. For an address error
 (vector 3), the frame is: status word, access address, instruction, SR, PC.
 The `crashtest` command shows this screen on purpose.

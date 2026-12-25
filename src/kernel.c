@@ -1285,15 +1285,14 @@ static int menu_pick(int m){
   rect(x1,y0+1,x1+1,y0+h+1,P_BLACK); rect(x0+1,y0+h,x1+1,y0+h+1,P_BLACK);   /* shadow */
   for(i=0;i<n;i++){ int y=y0+i*MIH; if(mi_m[i][0]=='-') rect(x0+1,y+7,x1-1,y+8,P_GRAY); else draw_item(m,i,x0,x1,y); }
   mshow();
-  int sel=-1; Event e;
+  int sel=-1;
   for(;;){
     hw_poll(); int x=MOUSEH,y=MOUSEV, ns=-1;
     if(x>=x0&&x<x1&&y>=y0&&y<y0+h){ ns=(y-y0)/MIH; if(!ok_item(m,ns)) ns=-1; }
     if(ns!=sel||x!=mx||y!=my){ mhide();
       if(sel>=0) inv(x0+1,y0+sel*MIH,x1-1,y0+(sel+1)*MIH);
       sel=ns; if(sel>=0) inv(x0+1,y0+sel*MIH,x1-1,y0+(sel+1)*MIH); mshow(); }
-    if(get_event(&e)&&e.what==2) break;
-    if(!button_down()) break;
+    if(!button_down()) break;           /* not a queued mouse-up: it may be an old one */
   }
   if(sel>=0){ int k; for(k=0;k<3;k++){ u32 t=TICKS+3; mhide(); inv(x0+1,y0+sel*MIH,x1-1,y0+(sel+1)*MIH); mshow(); while(TICKS<t) hw_poll(); } }  /* blink */
   mhide(); restore_rect(); title_inv(m); mshow();
