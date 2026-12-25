@@ -16,6 +16,7 @@ bootable 400K floppy together with the OS.
 | `examples/sketch.c` | Graphics app: draw with the mouse |
 | `examples/basic.c` | Minux84 BASIC (an interpreter; files in pieces) |
 | `examples/paint.c` | Paint: tools, patterns, its own menus, dialogs, saving |
+| `examples/cad.c` | CAD: shapes kept as objects, selection, zoom, grid and snapping |
 | `rootfs/` | The files a new floppy starts with (`mkdisk.py --root`) |
 | `bin/boot.bin`, `bin/kernel.m84` | Prebuilt Minux84 boot block and kernel |
 | `tools/mkdisk.py` | Builds the floppy image with your apps |

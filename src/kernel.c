@@ -638,7 +638,7 @@ static void help(void){
         " dmesg neofetch history about sync\n"
         " reboot shutdown help\n"
         "Apps in /apps run by name: basic [file],\n"
-        " paint [file], hello, sketch (see the SDK).\n"
+        " paint [file], cad [file], hello, sketch.\n"
         "Redirect: cmd > file   cmd >> file\n");
 }
 static char hist[8][64]; static int nhist;
@@ -771,7 +771,7 @@ static int win_at(int x,int y){ int k; for(k=nwz-1;k>=0;k--){ struct win*p=&wins
 static int fold_items(int node,int*out){ int i,n=0; for(i=1;i<NN;i++) if(fs[i].used&&fs[i].parent==node&&fs[i].name[0]!='.') out[n++]=i; return n; }
 static int endswith(const char*s,const char*e){ int a=slen(s),b=slen(e); return a>=b&&!scmp(s+a-b,e); }
 static const u32 *item_icon(int n){ if(isdir(n)) return ic_folder; if(fs[n].kind==K_APP) return logo32; if(endswith(fs[n].name,".bas")) return ic_basdoc; return ic_doc; }
-static const char *item_kind(int n){ if(isdir(n)) return "folder"; if(fs[n].kind==K_APP) return "program"; if(endswith(fs[n].name,".bas")) return "BASIC"; if(endswith(fs[n].name,".pnt")) return "picture"; return "document"; }
+static const char *item_kind(int n){ if(isdir(n)) return "folder"; if(fs[n].kind==K_APP) return "program"; if(endswith(fs[n].name,".bas")) return "BASIC"; if(endswith(fs[n].name,".pnt")) return "picture"; if(endswith(fs[n].name,".cad")) return "drawing"; return "document"; }
 static int trash_full(void){ int it[NN]; return fold_items(trashdir,it)>0; }
 /* icon view: 88x50 cells; list view: 12-pixel rows below a header */
 static int fold_cols(struct win*w){ int c=(w->x1-w->x0-8)/88; return c<1?1:c; }
@@ -989,6 +989,7 @@ static void open_item(int n){
   if(fs[n].kind==K_APP){ scpy(injbuf,fs[n].name,64); inject=injbuf; term_show(); return; }
   if(endswith(fs[n].name,".bas")){ path_of(n,p); scpy(injbuf,"basic ",64); scpy(injbuf+6,p,58); inject=injbuf; term_show(); return; }
   if(endswith(fs[n].name,".pnt")){ path_of(n,p); scpy(injbuf,"paint ",64); scpy(injbuf+6,p,58); inject=injbuf; term_show(); return; }
+  if(endswith(fs[n].name,".cad")){ path_of(n,p); scpy(injbuf,"cad ",64); scpy(injbuf+4,p,60); inject=injbuf; term_show(); return; }
   open_text(n,0); }
 static void open_da(int kind){
   int i=find_win(kind,-1); if(i>=0){ win_raise(i); return; }

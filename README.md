@@ -45,6 +45,10 @@ its own 44 KB kernel that brings a Unix look and command set to that machine.
   original system loaded programs:
   * **Paint**: pencil, brush, eraser, spray can, line, paint bucket,
     rectangles and ovals, twelve patterns, Undo; saves `.pnt` pictures
+  * **CAD**: technical drawings of lines, rectangles, circles, dimensions
+    that show their length and labels; select, move, duplicate and delete
+    shapes, zoom, a 10 mm grid with snapping; saves `.cad` drawings (a sample
+    bracket comes on the disk)
   * **BASIC**: an integer BASIC (`PRINT INPUT LET IF/THEN GOTO GOSUB RETURN
     FOR/NEXT/STEP END REM CLS BEEP RND() ABS()`, `NEW LIST RUN SAVE LOAD FILES`)
   * `hello` and `sketch`, two small SDK examples
@@ -182,7 +186,7 @@ History:
 * **0.4.0**: files are kept on the floppy (a data area the kernel writes back
   through the ROM floppy driver); proportional fonts; text editing with the
   Clipboard; resizable windows; Finder rename, Get Info and Duplicate; Paint;
-  BASIC and apps are read from the floppy when run (the kernel needs 47K
+  CAD; BASIC and apps are read from the floppy when run (the kernel needs 47K
   instead of 56K); SDK API version 2. Not yet tried on a real Mac: the saving
   path depends on how the ROM's floppy driver behaves, which the emulator only
   models.

@@ -143,8 +143,8 @@ pre{margin:.3em 0 1em;line-height:1.35;white-space:pre-wrap;overflow-wrap:anywhe
     <div><div class="ttl"><a href="#write">Write and Save</a></div>
       <ul><li>Typing and selecting</li><li>Cut, Copy and Paste</li><li>Saving your work</li></ul></div>
     <div class="lbl">Chapter 4</div>
-    <div><div class="ttl"><a href="#paint">Paint a Picture</a></div>
-      <ul><li>Starting Paint</li><li>The tools and patterns</li><li>Saving a picture</li></ul></div>
+    <div><div class="ttl"><a href="#paint">Paint and Draw</a></div>
+      <ul><li>Starting Paint</li><li>The tools and patterns</li><li>Saving a picture</li><li>Technical drawings with CAD</li></ul></div>
     <div class="lbl">Chapter 5</div>
     <div><div class="ttl"><a href="#ch2">Work in the Terminal</a></div>
       <ul><li>Typing a command</li><li>Files and folders</li><li>Saving what a command prints</li><li>Commands at a glance</li></ul></div>
@@ -176,7 +176,7 @@ pre{margin:.3em 0 1em;line-height:1.35;white-space:pre-wrap;overflow-wrap:anywhe
         <li>make a startup disk and start up</li>
         <li>use the desktop and the mouse</li>
         <li>write, edit and save your work</li>
-        <li>paint pictures</li>
+        <li>paint pictures and make technical drawings</li>
         <li>work with commands, files and folders</li>
         <li>write and save BASIC programs</li>
         <li>build your own programs in C</li>
@@ -468,7 +468,7 @@ pre{margin:.3em 0 1em;line-height:1.35;white-space:pre-wrap;overflow-wrap:anywhe
 <section class="sheet" id="paint" aria-label="Chapter 4">
   <div class="tab">Chapter 4</div>
   <div class="row">
-    <div class="head"><h1 class="display">Paint a<br>Picture</h1></div>
+    <div class="head"><h1 class="display">Paint and<br>Draw</h1></div>
     <div class="c2">
       <h2 class="display">Starting Paint</h2>
       <p>Type <code>paint</code> in the Terminal, or open the <i>apps</i> folder and double-click <i>paint</i>. Paint fills the screen with a blank picture, the tools at the left and the patterns at the bottom.</p>
@@ -517,7 +517,34 @@ pre{margin:.3em 0 1em;line-height:1.35;white-space:pre-wrap;overflow-wrap:anywhe
       <p>A picture takes from a few hundred characters to a few thousand of the room on the disk, depending on how much is in it.</p>
     </div>
   </div>
-  <div class="folio"><span>10</span><span>Chapter 4: Paint a Picture</span><span></span></div>
+  <div class="folio"><span>10</span><span>Chapter 4: Paint and Draw</span><span></span></div>
+</section>
+
+<section class="sheet" aria-label="Chapter 4, CAD">
+  <div class="row" style="margin-top:0">
+    <div class="head"><h2 class="display">Technical drawings with CAD</h2></div>
+    <div class="c2">
+      <p>Paint keeps dots; CAD keeps <i>shapes</i>. A line stays a line, so you can pick it up later, move it, copy it or delete it, and the drawing stays sharp when you zoom in. Lengths are in millimetres.</p>
+      <ol class="steps">
+        <li><b>Type <code>cad bracket.cad</code>.</b>Or double-click <i>bracket.cad</i> in your home folder: a sample drawing.</li>
+        <li><b>Click a tool and drag.</b>The line at the bottom shows where the pointer is and, while you drag, the length, the size or the radius.</li>
+        <li><b>Click the arrow tool, then a shape.</b>Small black squares show it is selected. Drag it to move it; press <kbd>Backspace</kbd> to delete it; choose Duplicate (<kbd>⌘D</kbd>) to copy it.</li>
+      </ol>
+    </div>
+    <div class="c3">
+      <dl class="terms prose">
+        <dt>Arrow</dt><dd>Selects and moves a shape.</dd>
+        <dt>Line, rectangle</dt><dd>Drag from end to end, or corner to corner.</dd>
+        <dt>Circle</dt><dd>Press at the centre and drag out to the radius.</dd>
+        <dt>Dimension</dt><dd>A measuring line with arrows that shows its length.</dd>
+        <dt>Label</dt><dd>Click where it goes and type the text.</dd>
+        <dt>Hand</dt><dd>Drag to move your view of the drawing.</dd>
+      </dl>
+      <p>In the View menu, Zoom In (<kbd>⌘=</kbd>) and Zoom Out (<kbd>⌘-</kbd>) show more detail or more of the drawing. <i>Snap to Grid</i> keeps every point on the 10&nbsp;mm grid of dots. Save and Open work as in Paint, with names ending in <code>.cad</code>.</p>
+    </div>
+  </div>
+  <figure class="shot" style="margin:22px 0 0"><img src="img/cad.png" width="512" height="342" alt="CAD showing the sample bracket: a plate with five holes, centre lines, three dimensions and labels"></figure>
+  <div class="folio"><span></span><span>Technical drawings with CAD</span><span>11</span></div>
 </section>
 
 <!-- chapter 5: the Terminal -->
@@ -556,7 +583,7 @@ cat notes/todo.txt</pre>
     </div>
     <div class="c3"><figure class="shot"><img src="img/files-crop.png" width="416" height="164" alt="The Terminal after making a folder, saving a note in it and reading it back"></figure></div>
   </div>
-  <div class="folio"><span></span><span>Typing a command</span><span>11</span></div>
+  <div class="folio"><span>12</span><span>Typing a command</span><span></span></div>
 </section>
 
 <section class="sheet" aria-label="Chapter 5, commands">
@@ -577,14 +604,14 @@ cat notes/todo.txt</pre>
         <dt>free, df, ps</dt><dd>Shows memory, room on the disk and running tasks</dd>
         <dt>sync</dt><dd>Saves your files on the disk</dd>
         <dt>history, dmesg</dt><dd>Shows your last 8 commands, or the start-up messages</dd>
-        <dt>basic [file], paint [file]</dt><dd>Starts BASIC or Paint, with a program or a picture</dd>
+        <dt>basic, paint, cad [file]</dt><dd>Starts BASIC, Paint or CAD, with a program, a picture or a drawing</dd>
         <dt>about, help</dt><dd>Shows the About box or the command list</dd>
         <dt>reboot, shutdown</dt><dd>Restarts or shuts down</dd>
       </dl>
-      <p style="margin-top:14px">Programs in the <code>/apps</code> folder run when you type their name: <code>basic</code>, <code>paint</code>, <code>hello</code> and <code>sketch</code> come on the disk. A program is read from the disk each time you run it, so the drive works for a moment first.</p>
+      <p style="margin-top:14px">Programs in the <code>/apps</code> folder run when you type their name: <code>basic</code>, <code>paint</code>, <code>cad</code>, <code>hello</code> and <code>sketch</code> come on the disk. A program is read from the disk each time you run it, so the drive works for a moment first.</p>
     </div>
   </div>
-  <div class="folio"><span>12</span><span>Chapter 5: Work in the Terminal</span><span></span></div>
+  <div class="folio"><span></span><span>Chapter 5: Work in the Terminal</span><span>13</span></div>
 </section>
 
 <!-- chapter 6: BASIC -->
@@ -622,7 +649,7 @@ basic guess.bas</pre>
       <p>Lines without a number run at once: <code>PRINT 7*6</code> prints 42.</p>
     </div>
   </div>
-  <div class="folio"><span></span><span>Running a program</span><span>13</span></div>
+  <div class="folio"><span>14</span><span>Running a program</span><span></span></div>
 </section>
 
 <section class="sheet" aria-label="Chapter 6, BASIC at a glance">
@@ -643,7 +670,7 @@ basic guess.bas</pre>
       </dl>
     </div>
   </div>
-  <div class="folio"><span>14</span><span>Chapter 6: Program in BASIC</span><span></span></div>
+  <div class="folio"><span></span><span>Chapter 6: Program in BASIC</span><span>15</span></div>
 </section>
 
 <!-- chapter 7: programming -->
@@ -687,10 +714,10 @@ int main(const m84_api *os,
     </div>
     <div class="c3">
       <p>There is no C library. Everything your program does goes through <code>os</code>, which Minux84 passes to <code>main</code>.</p>
-      <p>A program can be up to 16K, code and data together. The file name is the command name. Paint and BASIC are built this way; their source is in the SDK's <code>examples</code> folder.</p>
+      <p>A program can be up to 16K, code and data together. The file name is the command name. Paint, CAD and BASIC are built this way; their source is in the SDK's <code>examples</code> folder.</p>
     </div>
   </div>
-  <div class="folio"><span></span><span>Before you begin</span><span>15</span></div>
+  <div class="folio"><span>16</span><span>Before you begin</span><span></span></div>
 </section>
 
 <section class="sheet" aria-label="Chapter 7, what your program can do">
@@ -715,7 +742,7 @@ int main(const m84_api *os,
       </dl>
     </div>
   </div>
-  <div class="folio"><span>16</span><span>Chapter 7: Write Your Own Programs</span><span></span></div>
+  <div class="folio"><span></span><span>Chapter 7: Write Your Own Programs</span><span>17</span></div>
 </section>
 
 <!-- appendix -->
@@ -769,7 +796,7 @@ int main(const m84_api *os,
     <div class="head"></div>
     <div class="two"><h2 class="display" style="margin-top:20px">Congratulations!</h2><p>You've finished this book. The README and the SDK's README on the source page have the details.</p></div>
   </div>
-  <div class="folio"><span></span><span>If Something Goes Wrong</span><span>17</span></div>
+  <div class="folio"><span>18</span><span>If Something Goes Wrong</span><span></span></div>
 </section>
 
 <!-- back -->
