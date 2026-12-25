@@ -58,8 +58,10 @@ its own 44 KB kernel that brings a Unix look and command set to that machine.
     need encryption a 68000 cannot do, so a helper on a modern computer
     (`tools/m84proxy.py`) joined by a serial cable to the modem port fetches
     the pages (https too) and sends them as text with links (see below)
-  * **BASIC**: an integer BASIC (`PRINT INPUT LET IF/THEN GOTO GOSUB RETURN
-    FOR/NEXT/STEP END REM CLS BEEP RND() ABS()`, `NEW LIST RUN SAVE LOAD FILES`)
+  * **BASIC**: `PRINT INPUT LET IF/THEN GOTO GOSUB RETURN FOR/NEXT/STEP END
+    REM CLS BEEP`, `RND() INT() ABS() CHR$()`, several statements on a line
+    with `:`, numbers with three decimals, `NEW LIST RUN SAVE LOAD FILES`; the
+    Commodore 64's one-line maze runs as it is (`basic maze.bas`)
   * `hello` and `sketch`, two small SDK examples
 * The Terminal: `ls [-l] cd pwd cat head echo touch mkdir rmdir rm [-r] cp mv
   wc clear uname [-a] whoami hostname date uptime free df sync ps dmesg

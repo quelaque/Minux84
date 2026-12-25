@@ -29,6 +29,7 @@ S = {
   "notepad":   (128, [], "@12,10>40,76;Dear diary: Minux84 runs!"),
   "menus":     (128, [], "@40,10>50,43^"),
   "about":     (128, [], "@12,10>20,28;"),
+  "maze":      (128, [], "basic maze.bas\\n~~\u2318.basic\\nPRINT 7/2, INT(3.7), 2.5*4\\nFOR I=1 TO 3: PRINT I;: NEXT: PRINT 9\\nBYE\\n"),
   "web":       (128, ["--modem", "python3 tools/m84proxy.py --stdio --home tools/webtest/index.html"], "web\\n~~~~~~@350,91;~~~"),
   "cad3d":     (128, [], "cad3d\\n@110,10>120,76;@440,280>380,250;\u2318s\r"),
   "cad":       (128, [], "cad bracket.cad\\n@24,99;@300,250>400,300;@24,39;@140,90>150,90;\u2318d\u2318s"),

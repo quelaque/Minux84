@@ -706,7 +706,7 @@ basic guess.bas</pre>
 
 <section class="sheet" aria-label="Chapter 7, BASIC at a glance">
   <div class="row" style="margin-top:0">
-    <div class="head"><h2 class="display">BASIC at a glance</h2><p>Variables are the letters A to Z. They hold whole numbers.</p></div>
+    <div class="head"><h2 class="display">BASIC at a glance</h2><p>Variables are the letters A to Z. Numbers have up to three decimals. Put several statements on one line with colons between them.</p></div>
     <div class="two">
       <dl class="terms">
         <dt>PRINT a; "text", b</dt><dd>Prints; <code>;</code> joins, <code>,</code> adds a space, a final <code>;</code> stays on the line</dd>
@@ -715,9 +715,11 @@ basic guess.bas</pre>
         <dt>IF X&gt;5 THEN 100</dt><dd>Compares with <code>= &lt;&gt; &lt; &gt; &lt;= &gt;=</code>; THEN takes a line number or a statement</dd>
         <dt>GOTO, GOSUB, RETURN</dt><dd>Jumps to a line; calls a subroutine and comes back</dd>
         <dt>FOR I=1 TO 9 STEP 2</dt><dd>Repeats the lines up to <code>NEXT</code></dd>
-        <dt>RND(n), ABS(n)</dt><dd>A random number from 0 to n&minus;1; a number without its sign</dd>
+        <dt>RND(1), RND(n)</dt><dd>A fraction from 0 to 0.999; a whole number from 0 to n&minus;1</dd>
+        <dt>INT(x), ABS(x)</dt><dd>The whole number at or below x; x without its sign</dd>
+        <dt>PRINT CHR$(n)</dt><dd>The character with code n; 205 and 206 are diagonal lines. Try <code>basic maze.bas</code>.</dd>
         <dt>CLS, BEEP, REM, END</dt><dd>Clears the window, flashes the screen, a remark, the end</dd>
-        <dt>NEW, LIST, RUN</dt><dd>Clears, shows, runs the program</dd>
+        <dt>NEW, LIST, RUN [n]</dt><dd>Clears, shows, runs the program (from line n); <code>GOTO n</code> typed alone runs it too</dd>
         <dt>SAVE, LOAD, FILES, BYE</dt><dd>Saves, loads, lists files, leaves BASIC</dd>
       </dl>
     </div>

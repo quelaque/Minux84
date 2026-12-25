@@ -280,7 +280,10 @@ static void rect(int x0,int y0,int x1,int y1,const u8*p){fill(x0,y0,x1,y1,p,0);}
 static void inv(int x0,int y0,int x1,int y1){fill(x0,y0,x1,y1,P_BLACK,1);}
 static void frame(int x0,int y0,int x1,int y1){
   rect(x0,y0,x1,y0+1,P_BLACK); rect(x0,y1-1,x1,y1,P_BLACK); rect(x0,y0,x0+1,y1,P_BLACK); rect(x1-1,y0,x1,y1,P_BLACK); }
-static void dchar(int bx,int y,char c,u8 xo){ if(bx<0||bx>63)return; if(c<32||c>127)c='?'; const u8*g=font8[c-32]; int i;
+/* 128 and 129: full-cell diagonals (BASIC's CHR$(205) and CHR$(206), as on the Commodore 64) */
+static const u8 diag[2][8]={{0x01,0x02,0x04,0x08,0x10,0x20,0x40,0x80},{0x80,0x40,0x20,0x10,0x08,0x04,0x02,0x01}};
+static void dchar(int bx,int y,char c,u8 xo){ if(bx<0||bx>63)return; u8 uc=c; const u8*g; int i;
+  if(uc==128||uc==129) g=diag[uc-128]; else { if(uc<32||uc>127) uc='?'; g=font8[uc-32]; }
   for(i=0;i<8;i++) if(y+i<H) scr[((y+i)<<6)+bx]=g[i]^xo; }
 static void dstr(int bx,int y,const char*s,u8 xo){while(*s&&bx<64)dchar(bx++,y,*s++,xo);}
 static void dctr(int y,const char*s){dstr(32-slen(s)/2,y,s,0);}
@@ -342,7 +345,7 @@ static int tcol, trow, tcur;
 static int tbx=4, tty=54, tvis;     /* text origin (byte column, pixel row); visible? */
 static void tcursor(int on){ if(!tvis){ tcur=0; return; } if(tcur!=on){ inv(tbx*8+tcol*8,tty+trow*LH+8,tbx*8+tcol*8+8,tty+trow*LH+9); tcur=on; } }
 static void tdraw(void){ int r,c; rect(tbx*8,tty,tbx*8+TCOLS*8,tty+TROWS*LH,P_WHITE);
-  for(r=0;r<TROWS;r++) for(c=0;c<TCOLS;c++) if(tbuf[r][c]>' ') dchar(tbx+c,tty+r*LH,tbuf[r][c],0); tcur=0; }
+  for(r=0;r<TROWS;r++) for(c=0;c<TCOLS;c++) if((u8)tbuf[r][c]>' ') dchar(tbx+c,tty+r*LH,tbuf[r][c],0); tcur=0; }
 static void tclear(void){ memset(tbuf,0,sizeof tbuf); tcol=trow=0; tcur=0; if(tvis) rect(tbx*8,tty,tbx*8+TCOLS*8,tty+TROWS*LH,P_WHITE); }
 static void tnewline(void){
   tcol=0; if(++trow<TROWS) return;
@@ -832,7 +835,7 @@ static int tnext(const char*d,int n,int i,int cpl){ int j=i,sp=-1,col=0;
   while(j<n){ char c=d[j]; if(c=='\n') return j+1; if(c==' '){ sp=j; j++; col++; continue; }
     if(col>=cpl) return sp>=i?sp+1:j; j++; col++; }
   return n; }
-/* Walk the lines: returns how many; *ln/*ls = the line holding idx and its
+/* Walk the lines: returns how many; ln and ls = the line holding idx and its
    start (idx>=0); st[] = the starts of lines from..from+cnt-1. */
 static int twalk(const char*d,int n,int cpl,int idx,int*ln,int*ls,int from,u16*st,int cnt){
   int i=0,k=0;
