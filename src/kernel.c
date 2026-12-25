@@ -77,6 +77,7 @@ static void setstep(u32 s){ step=s; *stagep=s; }
 typedef struct { u16 what; u32 message; u32 when; short v,h; u16 mods; } Event;
 static void sysbeep(void);
 #ifdef HOST
+#define SHIFT_DOWN 0
 static int get_event(Event *e){ int c=getchar(); if(c==EOF) exit(0); e->what=3; e->message=(c=='\n')?'\r':c; e->mods=0; return 1; }
 static int button_down(void){return 0;}
 static void hw_poll(void){}
@@ -100,6 +101,7 @@ static void hw_poll(void){}
 #define IWM(n)    (*(volatile u8*)(0xDFE1FF + ((n)<<9)))
 
 #define EQN 32      /* room for keys typed during the start-up screen */
+#define SHIFT_DOWN kshift
 static Event evq[EQN]; static int eqh, eqt;
 static void post(u16 what,u32 msg,u16 mods){
   int n=(eqt+1)%EQN; if(n==eqh) return;
@@ -738,7 +740,7 @@ static int desk_pat;
 /* windows */
 enum { WK_TERM=1, WK_FOLDER, WK_TEXT, WK_CALC, WK_CLOCK, WK_PUZZLE, WK_CTRL };
 #define MAXW 8
-struct win { u8 kind, view, op, ent; short x0,y0,x1,y1; char title[16]; short node, sel; int a,b; u8 t[16]; };
+struct win { u8 kind, view, op, ent; short x0,y0,x1,y1; char title[16]; short node, sel, top; int a,b; u8 t[16]; };
 static struct win wins[MAXW]; static int wz[MAXW], nwz, term_win=-1, dsel=-1;
 static int front(void){ return nwz?wz[nwz-1]:-1; }
 static int covered(int i){
@@ -772,34 +774,92 @@ static int fold_hit(struct win*w,int x,int y){
   if(w->view){ k=(y-(w->y0+36))/12; return (y>=w->y0+36&&k<n)?it[k]:-1; }
   for(k=0;k<n;k++){ int ix,iy; cell_xy(w,k,&ix,&iy); if(x>=ix-8&&x<ix+40&&y>=iy&&y<iy+44) return it[k]; }
   return -1; }
+static void growbox(struct win*w);
+static int ren_node=-1; static char ren_buf[16];    /* an icon whose new name is being typed */
+static const char *shown_name(int n){ return n==ren_node?ren_buf:fs[n].name; }
 static void draw_folder(struct win*w){
   int it[NN],n=fold_items(w->node,it),k,bx=w->x0/8+1;
-  if(!w->view){ for(k=0;k<n;k++){ int ix,iy; cell_xy(w,k,&ix,&iy); if(iy+44>w->y1) break;
-      blit32(ix,iy,item_icon(it[k]),w->sel==it[k]); icon_label(ix,iy+33,fs[it[k]].name,w->sel==it[k]); } return; }
+  growbox(w);
+  if(!w->view){ for(k=0;k<n;k++){ int ix,iy; cell_xy(w,k,&ix,&iy); if(iy+44>w->y1) break; if(ix+40>w->x1) continue;
+      blit32(ix,iy,item_icon(it[k]),w->sel==it[k]); icon_label(ix,iy+33,shown_name(it[k]),w->sel==it[k]);
+      if(it[k]==ren_node){ int e=ix+16+ptw(FSM,ren_buf)/2; rect(e+1,iy+34,e+2,iy+43,P_WHITE); } } return; }
   int xs=w->x0+150, xk=w->x0+162; (void)bx;
   ptext(FSM,w->x0+10,w->y0+23,"Name",W,0); ptext(FSM,xs-ptw(FSM,"Size"),w->y0+23,"Size",W,0); ptext(FSM,xk,w->y0+23,"Kind",W,0);
   rect(w->x0+1,w->y0+34,w->x1,w->y0+35,P_GRAY);
   if(w->view==2){ int i,j; for(i=0;i<n;i++) for(j=i+1;j<n;j++) if(fs[it[j]].size>fs[it[i]].size){ int t=it[i];it[i]=it[j];it[j]=t; } }
   for(k=0;k<n;k++){ int y=w->y0+38+k*12; if(y+11>w->y1) break;
     char t[12]; num_str(fs[it[k]].size,t);
-    ptext(FSM,w->x0+10,y,fs[it[k]].name,xs-34,0); if(!isdir(it[k])) ptext(FSM,xs-ptw(FSM,t),y,t,W,0); ptext(FSM,xk,y,item_kind(it[k]),w->x1-2,0);
+    ptext(FSM,w->x0+10,y,shown_name(it[k]),xs-34,0); if(!isdir(it[k])) ptext(FSM,xs-ptw(FSM,t),y,t,W,0); ptext(FSM,xk,y,item_kind(it[k]),w->x1-2,0);
     if(w->sel==it[k]) inv(w->x0+2,y-1,w->x1-1,y+11); } }
 
-/* text editor (documents and the Note Pad): typing adds at the end */
+/* ---- text windows: a small TextEdit (documents and the Note Pad) ----
+   The text wraps at words. Click to put the insertion point, drag or
+   Shift-click to select, double-click to select a word; Cut, Copy, Paste
+   and Clear go through the Clipboard (a hidden file, /.clipboard).
+   a..b is the selection (a==b: the insertion point); top = first line shown. */
+#define TLH 10
+static int t_x(struct win*w){ return w->x0+8; }
+static int t_y(struct win*w){ return w->y0+22; }
+static int t_cpl(struct win*w){ int c=(w->x1-16-4-t_x(w))/8; return c<4?4:c; }
+static int t_vis(struct win*w){ int v=(w->y1-2-t_y(w))/TLH; return v<1?1:v; }
+/* where the line that starts at i ends (the next line's start) */
+static int tnext(const char*d,int n,int i,int cpl){ int j=i,sp=-1,col=0;
+  while(j<n){ char c=d[j]; if(c=='\n') return j+1; if(c==' '){ sp=j; j++; col++; continue; }
+    if(col>=cpl) return sp>=i?sp+1:j; j++; col++; }
+  return n; }
+/* Walk the lines: returns how many; *ln/*ls = the line holding idx and its
+   start (idx>=0); st[] = the starts of lines from..from+cnt-1. */
+static int twalk(const char*d,int n,int cpl,int idx,int*ln,int*ls,int from,u16*st,int cnt){
+  int i=0,k=0;
+  for(;;){ int e=tnext(d,n,i,cpl), last=e>=n&&!(n>0&&d[n-1]=='\n'&&i<n);
+    if(k>=from&&k<from+cnt) st[k-from]=i;
+    if(idx>=i&&(idx<e||last)){ *ln=k; *ls=i; }
+    if(last) return k+1;
+    i=e; k++; } }
+static int tlines(struct win*w,int idx,int*ln,int*ls){ int f=w->node; return twalk(fdata(f),fs[f].size,t_cpl(w),idx,ln,ls,0,0,0); }
+/* the index nearest to column col of line */
+static int tindex(struct win*w,int line,int col){
+  int f=w->node,n=fs[f].size; u16 st[2]; int cnt=twalk(fdata(f),n,t_cpl(w),-1,0,0,line<0?0:line,st,2);
+  if(line<0) return 0; if(line>=cnt) return n;
+  int s0=st[0], end=line+1<cnt?st[1]-1:n; if(col<0) col=0; return s0+col>end?end:s0+col; }
+/* scroll so that index b is in view */
+static void tshow(struct win*w){ int ln=0,ls=0,cnt=tlines(w,w->b,&ln,&ls),vis=t_vis(w);
+  if(ln<w->top) w->top=ln; if(ln>=w->top+vis) w->top=ln-vis+1;
+  if(w->top>cnt-1) w->top=cnt-1; if(w->top<0) w->top=0; }
+static int caret_on;
+static void tcaret(struct win*w){ int ln=0,ls=0; if(w->a!=w->b) return; tlines(w,w->a,&ln,&ls);
+  int r=ln-w->top, c=w->a-ls; if(r<0||r>=t_vis(w)||c>t_cpl(w)) return;
+  int x=t_x(w)+c*8, y=t_y(w)+r*TLH; inv(x,y,x+1,y+TLH); caret_on=!caret_on; }
+/* a scroll bar along the right edge (pos of max; max<=0: nothing to scroll) and the size box */
+static void growbox(struct win*w){ rect(w->x1-16,w->y1-16,w->x1,w->y1-15,P_BLACK); rect(w->x1-16,w->y1-15,w->x1-15,w->y1,P_BLACK);
+  rect(w->x1-15,w->y1-15,w->x1,w->y1,P_WHITE); frame(w->x1-12,w->y1-12,w->x1-5,w->y1-5); rect(w->x1-9,w->y1-9,w->x1-2,w->y1-2,P_WHITE); frame(w->x1-9,w->y1-9,w->x1-2,w->y1-2); }
+static void vscroll(struct win*w,int pos,int max){
+  int xl=w->x1-16, xa=w->x1-15, xb=w->x1, t0=w->y0+36, t1=w->y1-32, cx=w->x1-8, k;
+  rect(xl,w->y0+20,xl+1,w->y1,P_BLACK); rect(xa,w->y0+20,xb,w->y1-16,P_WHITE);
+  if(max>0&&t1-t0>16) rect(xa,t0,xb,t1,P_GRAY);
+  rect(xl,t0-1,xb,t0,P_BLACK); rect(xl,t1,xb,t1+1,P_BLACK);
+  for(k=0;k<5;k++){ rect(cx-k,w->y0+24+k,cx+k+1,w->y0+25+k,P_BLACK); rect(cx-k,w->y1-20-k,cx+k+1,w->y1-19-k,P_BLACK); }
+  if(max>0&&t1-t0>16){ int y=t0+(t1-t0-16)*(pos>max?max:pos)/max; rect(xa,y,xb,y+16,P_WHITE); rect(xa,y,xb,y+1,P_BLACK); rect(xa,y+15,xb,y+16,P_BLACK); }
+  growbox(w); }
+static int front(void);
 static void draw_text(struct win*w){
-  int cpl=(w->x1-w->x0-16)/8, bx=w->x0/8+1, y=w->y0+24, c=0, i; struct node*f=&fs[w->node]; const char*d=fdata(w->node);
-  for(i=0;i<f->size&&y+9<w->y1;i++){ char ch=d[i];
-    if(ch!=' '&&ch!='\n'&&(i==0||d[i-1]==' '||d[i-1]=='\n')){   /* a word: wrap before it if it won't fit */
-      int l=0; while(i+l<f->size&&d[i+l]!=' '&&d[i+l]!='\n') l++;
-      if(c>0&&c+l>cpl){ y+=10; c=0; if(y+9>=w->y1) break; } }
-    if(ch=='\n'||c>=cpl){ y+=10; c=0; if(ch=='\n') continue; if(y+9>=w->y1) break; }
-    if(ch==' '&&c==0&&i>0&&d[i-1]!='\n') continue;          /* no space at the start of a wrapped line */
-    dchar(bx+c++,y,ch,0); }
-  if(y+9<w->y1) rect((bx+c)*8,y,(bx+c)*8+1,y+9,P_BLACK); }      /* insertion point */
+  int f=w->node,n=fs[f].size,cpl=t_cpl(w),vis=t_vis(w),k; const char*d=fdata(f); u16 st[36]; if(vis>34) vis=34;
+  int cnt=twalk(d,n,cpl,-1,0,0,w->top,st,vis+1), bx=t_x(w)>>3;
+  for(k=0;k<vis&&w->top+k<cnt;k++){ int s0=st[k], more=w->top+k+1<cnt, e=more?st[k+1]:n, j, y=t_y(w)+k*TLH;
+    for(j=s0;j<e&&j-s0<cpl;j++) if(d[j]>' ') dchar(bx+j-s0,y+1,d[j],0);
+    int a=w->a>s0?w->a:s0, b=w->b<e?w->b:e;
+    if(w->a<w->b&&a<=b&&(a<b||(more&&w->b>=e))){ int x1=more&&w->b>=e?t_x(w)+cpl*8+2:t_x(w)+(b-s0)*8;
+      inv(t_x(w)+(a-s0)*8,y,x1,y+TLH); } }
+  caret_on=0; if(&wins[front()]==w) tcaret(w);
+  vscroll(w,w->top,cnt-vis); }
+static void tdel(struct win*w){ fs_cut(w->node,w->a,w->b-w->a); w->b=w->a; }
 static void text_key(struct win*w,char ch){ int f=w->node;
-  if(ch==8||ch==127){ if(fs[f].size) fs_cut(f,fs[f].size-1,1); }
-  else if(ch=='\r'){ if(!fs_ins(f,fs[f].size,"\n",1)) sysbeep(); }
-  else if(ch>=32&&ch<127){ if(!fs_ins(f,fs[f].size,&ch,1)) sysbeep(); } }
+  if(ch==8||ch==127){ if(w->a!=w->b) tdel(w); else if(w->a>0){ fs_cut(f,w->a-1,1); w->a--; w->b=w->a; } }
+  else { if(ch=='\r') ch='\n'; else if(ch=='\t') ch=' '; else if(ch<32||ch>126) return;
+    if(w->a!=w->b) tdel(w);
+    if(!fs_ins(f,w->a,&ch,1)){ sysbeep(); return; } w->a++; w->b=w->a; }
+  tshow(w); }
+static int clip_node(int make){ int f=lookup(0,".clipboard"); if(f<0&&make) f=fs_new(0,".clipboard",K_FILE); return f; }
 
 /* Calculator */
 static const char calc_keys[]="789/456*123-0C=+";
@@ -841,13 +901,7 @@ static void draw_ctrl(struct win*w){ int k;
   ptext(FSM,w->x0+16,w->y0+74,"Click a pattern to use it.",W,0); }
 
 static void draw_term_win(struct win*w){
-  int k,cx=w->x1-8;
-  tbx=w->x0/8+1; tty=w->y0+22; tdraw();
-  rect(w->x1-16,w->y0+19,w->x1-15,w->y1,P_BLACK); rect(w->x1-15,w->y0+20,w->x1-1,w->y1-1,P_GRAY);
-  rect(w->x1-15,w->y0+20,w->x1-1,w->y0+35,P_WHITE); rect(w->x1-16,w->y0+35,w->x1,w->y0+36,P_BLACK);
-  rect(w->x1-15,w->y1-31,w->x1-1,w->y1-16,P_WHITE); rect(w->x1-16,w->y1-32,w->x1,w->y1-31,P_BLACK); rect(w->x1-16,w->y1-16,w->x1,w->y1-15,P_BLACK);
-  for(k=0;k<5;k++){ rect(cx-k,w->y0+24+k,cx+k+1,w->y0+25+k,P_BLACK); rect(cx-k,w->y1-20-k,cx+k+1,w->y1-19-k,P_BLACK); }
-  rect(w->x1-15,w->y1-15,w->x1-1,w->y1-1,P_WHITE); frame(w->x1-13,w->y1-13,w->x1-6,w->y1-6); rect(w->x1-10,w->y1-10,w->x1-3,w->y1-3,P_WHITE); frame(w->x1-10,w->y1-10,w->x1-3,w->y1-3); }
+  tbx=w->x0/8+1; tty=w->y0+22; tdraw(); vscroll(w,0,0); }
 
 static void draw_content(int i){ struct win*w=&wins[i];
   switch(w->kind){ case WK_TERM: draw_term_win(w); break; case WK_FOLDER: draw_folder(w); break; case WK_TEXT: draw_text(w); break;
@@ -888,17 +942,19 @@ static void redraw_all(void){
   if(term_win>=0){ tbx=wins[term_win].x0/8+1; tty=wins[term_win].y0+22; }
   draw_menubar(); draw_clock(); corners(); }
 
-/* drag an outline with the mouse until the button is released */
-static int track(int x0,int y0,int x1,int y1,int*dx,int*dy){
-  int sx=MOUSEH,sy=MOUSEV,ox=0,oy=0,moved=0; mhide();
-  #define XFRAME(a,b) do{ fill(x0+(a),y0+(b),x1+(a),y0+(b)+1,P_BLACK,1); fill(x0+(a),y1+(b)-1,x1+(a),y1+(b),P_BLACK,1); \
-    fill(x0+(a),y0+(b)+1,x0+(a)+1,y1+(b)-1,P_BLACK,1); fill(x1+(a)-1,y0+(b)+1,x1+(a),y1+(b)-1,P_BLACK,1); }while(0)
+/* drag an outline with the mouse until the button is released; with
+   grow, only its bottom right corner follows */
+static int track_g(int x0,int y0,int x1,int y1,int*dx,int*dy,int grow){
+  int sx=MOUSEH,sy=MOUSEV,ox=0,oy=0,moved=0,g=!grow; mhide();
+  #define XFRAME(a,b) do{ int X0=x0+(a)*g,Y0=y0+(b)*g,X1=x1+(a),Y1=y1+(b); if(X1<X0+2)X1=X0+2; if(Y1<Y0+2)Y1=Y0+2; \
+    fill(X0,Y0,X1,Y0+1,P_BLACK,1); fill(X0,Y1-1,X1,Y1,P_BLACK,1); fill(X0,Y0+1,X0+1,Y1-1,P_BLACK,1); fill(X1-1,Y0+1,X1,Y1-1,P_BLACK,1); }while(0)
   XFRAME(0,0);
   while(button_down()){ hw_poll(); int nx=MOUSEH-sx, ny=MOUSEV-sy;
     if(nx!=ox||ny!=oy){ XFRAME(ox,oy); ox=nx; oy=ny; XFRAME(ox,oy); if(ox>3||ox<-3||oy>3||oy<-3) moved=1; } }
   XFRAME(ox,oy);
   #undef XFRAME
   *dx=ox; *dy=oy; return moved; }
+static int track(int x0,int y0,int x1,int y1,int*dx,int*dy){ return track_g(x0,y0,x1,y1,dx,dy,0); }
 
 /* opening things */
 static char injbuf[64]; static const char *inject;
@@ -1064,8 +1120,8 @@ static short mtx[NM], mtw[NM];                 /* where each title is, its width
 static void menu_layout(void){ int m,x=38; mtx[0]=8; mtw[0]=16; for(m=1;m<NM;m++){ mtx[m]=x; mtw[m]=ptw(FS,mt[m]); x+=mtw[m]+20; } }
 static const char *mi[NM][10]={
   {"About Minux84...","-","Calculator","Note Pad","Alarm Clock","Puzzle","Control Panel",0},
-  {"Open|O","Close|W","Save|S","New Folder|N","-","Terminal|T","-","(Print...",0},
-  {"(Undo|Z","-","(Cut|X","(Copy|C","(Paste|V","(Clear",0},
+  {"Open|O","Close|W","Save|S","-","New Folder|N","Duplicate|D","Get Info|I","-","Terminal|T",0},
+  {"(Undo|Z","-","Cut|X","Copy|C","Paste|V","Clear","-","Select All|A",0},
   {"by Icon","by Name","by Size",0},
   {"Clean Up","Empty Trash","-","Restart","Shut Down",0}};
 static void draw_menubar(void){
@@ -1077,6 +1133,97 @@ static void draw_clock(void){ char b[20]; date_str(TIMEG,b); b[16]=0; rect(456,2
 static void new_folder(int i){
   char nm[16]; int k; for(k=1;k<20;k++){ scpy(nm,"Empty Folder",16); if(k>1){ nm[12]=' '; nm[13]='0'+k; nm[14]=0; } if(lookup(wins[i].node,nm)<0) break; }
   int f=fs_new(wins[i].node,nm,K_DIR); if(f<0){ sysbeep(); return; } wins[i].sel=f; redraw_all(); }
+/* ---- Finder: renaming (select an icon and type), Get Info, Duplicate ---- */
+static void rename_done(void){
+  int n=ren_node,i; if(n<0) return; ren_node=-1;
+  if(ren_buf[0]&&scmp(ren_buf,fs[n].name)){
+    if(lookup(fs[n].parent,ren_buf)>=0) sysbeep();
+    else { scpy(fs[n].name,ren_buf,16); touch(n);
+      for(i=0;i<MAXW;i++) if(wins[i].kind==WK_FOLDER&&wins[i].node==n) scpy(wins[i].title,ren_buf,16); } }
+  redraw_all(); }
+static void finder_key(int fr,char ch){
+  struct win*w=&wins[fr]; int n=w->sel,l;
+  if(n<0||fs[n].kind==K_APP||n==appsdir||n==trashdir){ sysbeep(); return; }
+  if(ren_node!=n){ ren_node=n; ren_buf[0]=0; }
+  l=slen(ren_buf);
+  if(ch=='\r'){ rename_done(); return; }
+  if(ch==8){ if(l) ren_buf[--l]=0; }
+  else if(ch>=32&&ch<127&&ch!='/'&&l<15){ ren_buf[l]=ch; ren_buf[l+1]=0; }
+  else sysbeep();
+  content_refresh(fr); }
+static u32 tree_size(int n,int*items){ int i; u32 t=0; for(i=1;i<NN;i++) if(fs[i].used&&fs[i].parent==n){ (*items)++; t+=isdir(i)?tree_size(i,items):fs[i].size; } return t; }
+static void info_row(int x,int y,const char*k,const char*v){ ptext(FS,x,y,k,W,0); ptext(FSM,x+76,y+2,v,W,0); }
+static void bytes_str(u32 v,char*o){ num_str(v,o); scpy(o+slen(o)," bytes",8); }
+/* n<0: the disk */
+static void get_info(int n){
+  char b[64],t[24]; int x0=112,y=56,x1=400,k=0;
+  mhide(); tcursor(0); box(x0,y,x1,y+196);
+  blit32(x0+20,y+16,n<0?ic_disk:item_icon(n),0);
+  ptext(FS,x0+64,y+18,n<0?"Minux84":fs[n].name,x1-12,0);
+  ptext(FSM,x0+64,y+34,n<0?"disk":item_kind(n),W,0);
+  rect(x0+16,y+58,x1-16,y+59,P_BLACK);
+  if(n<0){ bytes_str(pool_max,t); info_row(x0+20,y+68,"Size:",t);
+    bytes_str(fsh->top,t); info_row(x0+20,y+86,"Used:",t);
+    bytes_str(pool_max-fsh->top,t); info_row(x0+20,y+104,"Free:",t);
+    for(n=0;n<NN;n++) k+=fs[n].used; num_str(k,t); scpy(t+slen(t)," of 48 files",14); info_row(x0+20,y+122,"Holds:",t); }
+  else { if(isdir(n)){ u32 sz=tree_size(n,&k); num_str(k,t); scpy(t+slen(t)," items, ",9); bytes_str(sz,t+slen(t)); }
+      else bytes_str(fs[n].size,t);
+    info_row(x0+20,y+68,"Size:",t);
+    path_of(fs[n].parent,b); info_row(x0+20,y+86,"Where:",b);
+    date_str(fs[n].mtime,b); b[16]=0; info_row(x0+20,y+104,"Modified:",b); }
+  button(x1-84,y+156,x1-20,"OK",1);
+  mshow(); wait_click(); mhide(); restore_rect(); mshow(); }
+static int info_target(void){ int f=front(); if(f>=0&&wins[f].kind==WK_FOLDER&&wins[f].sel>=0) return wins[f].sel; return dsel==0?-1:-2; }
+static void duplicate(int fr){
+  struct win*w=&wins[fr]; int n=w->sel,c; char nm[24];
+  if(n<0||fs[n].kind!=K_FILE){ sysbeep(); return; }
+  scpy(nm,"Copy of ",9); scpy(nm+8,fs[n].name,16); nm[15]=0;
+  if(lookup(fs[n].parent,nm)>=0||(c=fs_new(fs[n].parent,nm,K_FILE))<0){ sysbeep(); return; }
+  if(!fs_ins(c,0,fdata(n),fs[n].size)){ fs_free(c); ok_box("The disk is full.","The file was not copied.",0); return; }
+  w->sel=c; redraw_all(); }
+/* ---- Edit menu for text windows ---- */
+static int text_front(void){ int f=front(); return f>=0&&wins[f].kind==WK_TEXT?f:-1; }
+static void edit_cmd(int it){
+  int fr=text_front(),c,k; if(fr<0){ sysbeep(); return; }
+  struct win*w=&wins[fr]; int f=w->node;
+  if(it==7){ w->a=0; w->b=fs[f].size; }
+  else if(it==2||it==3){ if(w->a==w->b) return; c=clip_node(1); if(c<0){ sysbeep(); return; }
+    fs_cut(c,0,fs[c].size); if(!fs_ins(c,0,fdata(f)+w->a,w->b-w->a)){ sysbeep(); return; } if(it==2) tdel(w); }
+  else if(it==4){ c=clip_node(0); if(c<0) return; k=fs[c].size; memcpy(APPAREA,fdata(c),k);   /* the pool moves */
+    if(w->a!=w->b) tdel(w); if(fs_ins(f,w->a,(char*)APPAREA,k)){ w->a+=k; w->b=w->a; } else sysbeep(); }
+  else if(it==5) tdel(w);
+  tshow(w); content_refresh(fr); }
+static int is_word(char c){ return (c>='a'&&c<='z')||(c>='A'&&c<='Z')||(c>='0'&&c<='9')||c=='_'||c=='\''; }
+static int dbl(int id);
+static void text_click(int i,int x,int y){
+  struct win*w=&wins[i]; int f=w->node,ln=0,ls=0;
+  if(x>=w->x1-16){                                     /* the scroll bar */
+    int cnt=tlines(w,-1,&ln,&ls), vis=t_vis(w), max=cnt-vis, t1=w->y1-32;
+    if(max<=0||y>=w->y1-16) return;
+    do{ int d=y<w->y0+36?-1:y>=t1?1:0;
+      if(!d){ int th=w->y0+36+(t1-w->y0-36-16)*w->top/max; d=y<th?-vis:y>=th+16?vis:0; }
+      int nt=w->top+d; if(nt<0)nt=0; if(nt>max)nt=max;
+      if(nt!=w->top){ w->top=nt; content_refresh(i); mshow(); }
+      u32 t=TICKS+(d==1||d==-1?3:10); while(TICKS<t&&button_down()) hw_poll();
+    }while(button_down());
+    return; }
+  int idx=tindex(w,w->top+(y-t_y(w))/TLH,(x-t_x(w)+4)/8), anchor=idx;
+  if(SHIFT_DOWN) anchor=idx<w->a?w->b:w->a;
+  else if(dbl(10000+idx)){ const char*d=fdata(f); int a=idx,b=idx,n=fs[f].size;
+    while(a>0&&is_word(d[a-1]))a--; while(b<n&&is_word(d[b]))b++; w->a=a; w->b=b; content_refresh(i); return; }
+  for(;;){ int a=anchor<idx?anchor:idx, b=anchor<idx?idx:anchor;
+    if(a!=w->a||b!=w->b){ w->a=a; w->b=b; content_refresh(i); mshow(); }
+    if(!button_down()) break;
+    hw_poll(); if(MOUSEH!=mx||MOUSEV!=my){ mhide(); mshow(); }
+    int yy=MOUSEV, cnt=tlines(w,-1,&ln,&ls);
+    if(yy<t_y(w)&&w->top>0){ w->top--; content_refresh(i); }
+    else if(yy>=t_y(w)+t_vis(w)*TLH&&w->top<cnt-t_vis(w)){ w->top++; content_refresh(i); }
+    idx=tindex(w,w->top+(yy<t_y(w)?-1:(yy-t_y(w))/TLH),(MOUSEH-t_x(w)+4)/8); } }
+static void grow(int i){
+  struct win*w=&wins[i]; int dx,dy; track_g(w->x0,w->y0,w->x1+1,w->y1+1,&dx,&dy,1);
+  int nw=w->x1+dx-w->x0, nh=w->y1+dy-w->y0; if(nw<128)nw=128; if(nh<72)nh=72;
+  if(w->x0+nw>W-2) nw=W-2-w->x0; if(w->y0+nh>H-2) nh=H-2-w->y0;
+  w->x1=w->x0+nw; w->y1=w->y0+nh; if(w->kind==WK_TEXT) tshow(w); redraw_all(); }
 static void menu_action(int m,int it){
   const char*s=mi[m][it]; int f=front(); struct win*w=f>=0?&wins[f]:0;
   if(m==0){ if(it==0) about(); else if(it==2) open_da(WK_CALC); else if(it==3){ int n=notepad_node(); if(n>=0) open_text(n,"Note Pad"); }
@@ -1085,13 +1232,20 @@ static void menu_action(int m,int it){
     else if(s[0]=='C'){ if(f>=0) win_close(f); }
     else if(s[0]=='N'){ if(w&&w->kind==WK_FOLDER&&w->node!=trashdir) new_folder(f); else sysbeep(); }
     else if(s[0]=='S') save_all(1);
+    else if(s[0]=='D') duplicate(f);
+    else if(s[0]=='G'){ int n=info_target(); if(n>=-1) get_info(n); }
     else if(s[0]=='T') term_show(); return; }
+  if(m==2){ edit_cmd(it); return; }
   if(m==3){ if(w&&w->kind==WK_FOLDER){ w->view=it; w->sel=-1; redraw_all(); } return; }
   if(m==4){ if(it==0) redraw_all();
     else if(it==1){ if(trash_full()&&alert("Empty the Trash?","Its items will be gone.")){ int k; for(k=1;k<NN;k++) if(fs[k].used&&fs[k].parent==trashdir) rm_rec(k); redraw_all(); } }
     else if(it==3) reboot(); else if(it==4) shutdown(); } }
 static int item_ok(int m,int i){ const char*s=mi[m][i]; if(s[0]=='-'||s[0]=='(') return 0;
   int f=front(); if(m==3) return f>=0&&wins[f].kind==WK_FOLDER; if(m==1&&s[0]=='C') return f>=0;
+  if(m==1&&s[0]=='D') return f>=0&&wins[f].kind==WK_FOLDER&&wins[f].sel>=0&&fs[wins[f].sel].kind==K_FILE;
+  if(m==1&&s[0]=='G') return info_target()>=-1;
+  if(m==2){ int t=text_front(), c; if(t<0) return 0; struct win*w=&wins[t];
+    if(i==4) return (c=clip_node(0))>=0&&fs[c].size>0; return i==7||w->a!=w->b; }
   if(m==4&&i==1) return trash_full(); return 1; }
 /* an item's text without its marks; *key = its command key or 0 */
 static void item_text(const char*s,char*t,char*key){ int n=0; if(*s=='('||*s=='-') s++;
@@ -1129,7 +1283,7 @@ static void do_menu(int m){
   mhide(); restore_rect(); title_inv(m); mshow();
   if(sel>=0) menu_action(m,sel);
 }
-static int shortcut(char k){ int m,i; if(k>='a'&&k<='z') k-=32;
+static int shortcut(char k){ int m,i; if(k>='a'&&k<='z') k-=32; if(ren_node>=0) rename_done();
   for(m=0;m<NM;m++) for(i=0;mi[m][i];i++){ const char*s=mi[m][i]; int n=slen(s); if(n>2&&s[n-2]=='|'&&s[n-1]==k&&item_ok(m,i)){ menu_action(m,i); return 1; } }
   return 0; }
 
@@ -1154,10 +1308,12 @@ static void content_click(int i,int x,int y){
     if(!w->view){ int it[NN],c=fold_items(w->node,it),k,ix=0,iy=0,dx,dy; for(k=0;k<c&&it[k]!=n;k++); cell_xy(w,k,&ix,&iy);
       if(track(ix,iy,ix+32,iy+32,&dx,&dy)){ drop_item(n,ix+16+dx,iy+16+dy); redraw_all(); } }
     return; }
+  if(w->kind==WK_TEXT){ text_click(i,x,y); return; }
   if(w->kind==WK_CALC){ int c=(x-(w->x0+8))/24, r=(y-(w->y0+50))/20; if(x>=w->x0+8&&c<4&&y>=w->y0+50&&r<4){ calc_key(w,calc_keys[r*4+c]); content_refresh(i); } return; }
   if(w->kind==WK_PUZZLE){ int c=(x-(w->x0+8))/24, r=(y-(w->y0+24))/24; if(x>=w->x0+8&&c<4&&y>=w->y0+24&&r<4){ puzzle_move(w,r*4+c); redraw_all(); } return; }
   if(w->kind==WK_CTRL){ int k=(x-(w->x0+16))/44; if(x>=w->x0+16&&k<4&&y>=w->y0+42&&y<w->y0+66){ desk_pat=k; fsh->deskpat=k; fs_dirty=1; redraw_all(); } return; } }
 static void click(int x,int y){
+  if(ren_node>=0) rename_done();
   if(y<20){ int m; for(m=NM-1;m>=0;m--) if(x>=mtx[m]-7){ if(x<mtx[m]+mtw[m]+7) do_menu(m); return; } return; }
   int i=win_at(x,y);
   if(i<0){ int k=desk_hit(x,y);
@@ -1174,6 +1330,7 @@ static void click(int x,int y){
       if(ny<21)ny=21; if(ny>H-24)ny=H-24; if(nx<-wd+32)nx=(-wd+32)&~7; if(nx>W-32)nx=W-32;
       w->x0=nx; w->y0=ny; w->x1=nx+wd; w->y1=ny+ht; redraw_all(); }
     return; }
+  if(x>=w->x1-15&&y>=w->y1-15&&(w->kind==WK_FOLDER||w->kind==WK_TEXT)){ grow(i); return; }
   content_click(i,x,y); }
 
 static u32 lastblink,lastclock;
@@ -1181,7 +1338,9 @@ static void idle(void){
   hw_poll();
   if(!mshown||MOUSEH!=mx||MOUSEV!=my){mhide();mshow();}
   if(TICKS-lastclock>=60){ int c; lastclock=TICKS; mhide(); draw_clock(); c=find_win(WK_CLOCK,-1); if(c>=0&&!covered(c)) content_refresh(c); mshow(); }
-  if(TICKS-lastblink>=30){ lastblink=TICKS; if(front()==term_win){ mhide(); tcursor(!tcur); mshow(); } }
+  if(TICKS-lastblink>=30){ int f=front(); lastblink=TICKS; mhide();
+    if(f==term_win) tcursor(!tcur); else if(f>=0&&wins[f].kind==WK_TEXT) tcaret(&wins[f]);
+    mshow(); }
 }
 /* the event loop: runs the desktop until a line is typed into the Terminal */
 static int readline(char*buf,int max){
@@ -1195,7 +1354,8 @@ static int readline(char*buf,int max){
       if(e.mods&0x100){ if(app_running||!shortcut(ch)) sysbeep(); continue; }
       if(f>=0&&f!=term_win){ struct win*w=&wins[f];
         if(w->kind==WK_TEXT){ text_key(w,ch); content_refresh(f); continue; }
-        if(w->kind==WK_CALC){ calc_key(w,ch); content_refresh(f); continue; } }
+        if(w->kind==WK_CALC){ calc_key(w,ch); content_refresh(f); continue; }
+        if(w->kind==WK_FOLDER&&w->sel>=0){ finder_key(f,ch); continue; } }
       if(front()!=term_win) term_show();
       mhide();
       if(ch=='\r'||ch==3){ kputc('\n'); buf[n]=0; return 1; }

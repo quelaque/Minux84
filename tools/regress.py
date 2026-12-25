@@ -29,6 +29,8 @@ S = {
   "notepad":   (128, [], "@12,10>40,76;Dear diary: Minux84 runs!"),
   "menus":     (128, [], "@40,10>50,43^"),
   "about":     (128, [], "@12,10>20,28;"),
+  "editor":    (128, [], "@12,10>40,76;The quick brown fox jumps over the lazy dog. The quick brown fox jumps over the lazy dog.\\n@128,99;@128,99;\u2318c@300,200;\u2318v@349,215>430,300;"),
+  "rename":    (512, [], "@480,42;@480,42;@288,96;@288,96;@128,110;@128,110;@320,124;notes.txt\\r\u2318d\u2318i"),
   "listview":  (512, [], "@480,42;@480,42;@135,10>140,44;"),
   "trash":     (512, [], "@480,42;@480,42;@116,100>480,310;@180,10>190,44;\r"),
   "save":      (128, [], r"echo Saved across boots > note.txt\nmkdir docs\nsync\n" "@12,10>40,124;@140,84;@40,10>50,60;"),
