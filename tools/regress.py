@@ -60,6 +60,7 @@ def run(name):
     p = subprocess.run(cmd, capture_output=True, text=True, timeout=1500)
     ok = p.returncode == 0 or (name == "crash" and "exceptions 1" in p.stdout)
     note = p.stdout.strip().splitlines()[-1] if p.stdout.strip() else p.stderr[-300:]
+    note += "".join(" | " + l for l in p.stdout.splitlines() if l.startswith("FAIL"))
     if name == "save" and ok:
         files = m84fs(after) or {}
         ok = files.get("/home/user/note.txt") == b"Saved across boots\n" and files.get("#deskpat") == 2

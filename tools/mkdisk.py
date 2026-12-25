@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """Build a bootable 400K Minux84 floppy: raw .dsk + DiskCopy 4.2 .image.
 
-usage: mkdisk.py boot.bin kernel.m84 out_basename [app.m84 ...]
+usage: mkdisk.py [--root DIR] [--version V] boot.bin kernel.m84 out_basename [app.m84 ...]
+
+--root DIR puts the files under DIR on the disk (the user's files: they live
+in the data area, see below); "@VERSION@" in them becomes --version.
 
 The disk is a valid MFS volume (readable by every 68000 Mac ROM) named
 "Minux84" holding one invisible file, "Minux84 System", whose data fork is
@@ -32,8 +35,48 @@ def patch(buf, tag, value):
     i = buf.find(tag); assert i >= 0, tag
     buf[i:i+4] = struct.pack(">I", value)
 
+# The data area (src/kernel.c, "file system"): a 16-byte header, 48 nodes of
+# 28 bytes, then the pool with the files' bytes back to back.
+NN, NODE = 48, 28
+K_FILE, K_DIR = 0, 1
+
+def data_area(size, root, version):
+    nodes = [(0, "/", 0, K_DIR, b"")]                 # (mtime, name, parent, kind, data)
+    now = (int(time.time()) + 2082844800) & 0xFFFFFFFF
+    index = {"": 0}
+    def add(path, kind, data=b""):
+        parent = index[os.path.dirname(path)]
+        nodes.append((now, os.path.basename(path), parent, kind, data))
+        index[path] = len(nodes) - 1
+    if root:
+        for d, dirs, files in sorted(os.walk(root)):
+            rel = os.path.relpath(d, root); rel = "" if rel == "." else rel
+            dirs.sort()
+            for n in dirs: add(os.path.join(rel, n), K_DIR)
+            for n in sorted(files):
+                data = open(os.path.join(d, n), "rb").read().replace(b"@VERSION@", version.encode())
+                add(os.path.join(rel, n), K_FILE, data)
+    for n in ("apps", "tmp", ".trash"):
+        if n not in index: add(n, K_DIR)
+    assert len(nodes) <= NN, "too many files for the data area"
+    area = bytearray(size); pool = bytearray()
+    for i, (mtime, name, parent, kind, data) in enumerate(nodes):
+        assert len(name.encode()) < 16, "file name too long: " + name
+        off = len(pool) if data else 0
+        struct.pack_into(">I16shBBHH", area, 16 + i * NODE, mtime, name.encode(), parent, 1, kind, len(data), off)
+        pool += data
+    assert 16 + NN * NODE + len(pool) <= size, "the files do not fit in the data area"
+    area[16 + NN * NODE:16 + NN * NODE + len(pool)] = pool
+    area[0:6] = b"M84FS\x01"; struct.pack_into(">H", area, 6, len(pool))
+    return bytes(area)
+
 def main():
-    boot, kern, out, apps = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4:]
+    args = sys.argv[1:]; root = None; version = "?"
+    while args and args[0].startswith("--"):
+        if args[0] == "--root": root = args[1]
+        elif args[0] == "--version": version = args[1]
+        args = args[2:]
+    boot, kern, out, apps = args[0], args[1], args[2], args[3:]
     bb = bytearray(open(boot, "rb").read())
     assert len(bb) <= 1024, "boot block too big"
     k, klen, krel, kmem = blob_info(open(kern, "rb").read())
@@ -67,7 +110,7 @@ def main():
     k[8:12] = struct.pack(">I", doff)          # tell the kernel where things are
     k[16:20] = struct.pack(">I", APPDIR)
     pay[:len(k)] = k
-    pay += bytes(dsize)
+    pay += data_area(dsize, root, version)
     for tag, v in ((b"KOFF", PAYLOAD), (b"KLEN", klen), (b"KREL", krel), (b"KMEM", kmem),
                    (b"AOFF", APPDIR), (b"ALEN", alen), (b"DOFF", doff), (b"DLEN", dsize)):
         patch(bb, tag, v)

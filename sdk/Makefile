@@ -1,4 +1,4 @@
-# Minux84 SDK 0.3.0-alpha - build apps and a bootable floppy with them.
+# Minux84 SDK 0.4.0-alpha - build apps and a bootable floppy with them.
 #   make                    build every app in $(SRC) and build/minux84.dsk
 #   make SRC=myapps         use your own source folder (one .c file = one app)
 CROSS  ?= m68k-linux-gnu-
@@ -18,7 +18,7 @@ build/%.m84: $(SRC)/%.c lib/crt0.S lib/m84rt.c lib/app.ld include/minux84.h
 	python3 tools/reloc.py build/$*.elf $@
 
 build/minux84.dsk: $(APPS:%=build/%.m84)
-	python3 tools/mkdisk.py bin/boot.bin bin/kernel.m84 build/minux84 $^
+	python3 tools/mkdisk.py --root rootfs --version sdk bin/boot.bin bin/kernel.m84 build/minux84 $^
 
 clean:
 	rm -rf build

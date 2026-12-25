@@ -1,0 +1,4 @@
+NAME="Minux84"
+VERSION="@VERSION@"
+ID=minux84
+ARCH=m68000

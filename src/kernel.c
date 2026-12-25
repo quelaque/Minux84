@@ -223,10 +223,11 @@ static void grab(int first){
   if(drive_on()){ (void)IWM(8); motor_forced=1; }      /* the ROM took too long */
   scc_wr(SCC_A_CTL,15,0x00); scc_wr(SCC_A_CTL,0,0x10);  /* no ext/status interrupts, unlatch */
   scc_wr(SCC_B_CTL,15,0x00); scc_wr(SCC_B_CTL,0,0x10);
-  dcd_a=scc_dcd(SCC_A_CTL); dcd_b=scc_dcd(SCC_B_CTL); btn=button_down();
-  lm_mtemp=*(volatile u32*)0x828; lm_raw=*(volatile u32*)0x82C;
   krepc=0;
-  if(first){ kpadn=0; kbd_send(0x16); }                 /* keyboard: Model (resets it) */
+  if(first){                       /* after a transfer the mouse lines just carry on */
+    dcd_a=scc_dcd(SCC_A_CTL); dcd_b=scc_dcd(SCC_B_CTL); btn=button_down();
+    lm_mtemp=*(volatile u32*)0x828; lm_raw=*(volatile u32*)0x82C;
+    kpadn=0; kbd_send(0x16); }                          /* keyboard: Model (resets it) */
 }
 /* Leave the ROM behind: called once, after everything is loaded. */
 static void takeover(void){
@@ -432,19 +433,13 @@ static int fs_valid(void){
     if(fs[i].off+fs[i].size>fsh->top) return 0; sum+=fs[i].size; }
   return sum==fsh->top;
 }
+/* An empty disk (or a damaged data area): a bare tree. tools/mkdisk.py
+   puts the default files on a new floppy. */
+static int named(int parent,const char*name);
 static void fs_init(void){
   memset(fsh,0,DATASIZE); memcpy(fsh->magic,"M84FS\1",6);
   fs[0].used=1; fs[0].kind=K_DIR; scpy(fs[0].name,"/",2);
-  int bin=fs_new(0,"bin",K_DIR), etc=fs_new(0,"etc",K_DIR), home=fs_new(0,"home",K_DIR);
-  fs_new(0,"apps",K_DIR); fs_new(0,"tmp",K_DIR); fs_new(0,".trash",K_DIR);
-  fs_write(fs_new(bin,"sh",K_FILE),"builtin\n"); fs_write(fs_new(bin,"basic",K_FILE),"builtin\n");
-  fs_write(fs_new(etc,"hostname",K_FILE),"minux84\n");
-  fs_write(fs_new(etc,"os-release",K_FILE),"NAME=\"Minux84\"\nVERSION=\"0.4.0-alpha\"\nID=minux84\nARCH=m68000\n");
-  fs_write(fs_new(etc,"motd",K_FILE),"Welcome to Minux84! Type 'help'.\n");
-  int u=fs_new(home,"user",K_DIR);
-  fs_write(fs_new(u,"readme.txt",K_FILE),"Minux84 0.4.0-alpha\n\nA tiny Unix-like desktop OS for the 1984 Macintosh.\n\nYour files are kept on the floppy disk: choose Save from the File menu (or type sync) and they will be there the next time you start up.\n\nTry: ls, neofetch, basic hello.bas, ls /apps, paint\n");
-  fs_write(fs_new(u,"hello.bas",K_FILE),"10 PRINT \"HELLO FROM MINUX84 BASIC!\"\n20 FOR I=1 TO 5\n30 PRINT I;\" SQUARED IS \";I*I\n40 NEXT I\n50 END\n");
-  fs_write(fs_new(u,"guess.bas",K_FILE),"10 N=RND(100)+1\n20 T=0\n30 PRINT \"GUESS MY NUMBER (1-100)\"\n40 INPUT G\n50 T=T+1\n60 IF G<N THEN PRINT \"HIGHER\"\n70 IF G>N THEN PRINT \"LOWER\"\n80 IF G<>N THEN GOTO 40\n90 PRINT \"CORRECT IN \";T;\" TRIES\"\n");
+  named(named(0,"home"),"user"); named(0,"tmp");
 }
 static int named(int parent,const char*name){ int f=lookup(parent,name); return f>=0?f:fs_new(parent,name,K_DIR); }
 static void fs_mount(void){
@@ -504,26 +499,47 @@ static int  a_fwrite(const char*p,const char*b,int n){int f=fs_create(p); if(f<0
 static unsigned char *a_screen(void){mhide();return scr;}
 static void a_redraw(void){mhide();redraw_all();}
 static int  a_random(int n){return n>0?rnd()%n:0;}
+/* version 2 */
+static int bbreak(void);
+static int ok_box(const char*l1,const char*l2,int cancel);
+static int ask_box(const char*prompt,char*buf,int max);
+static int save_data(void);
+static void exec(char*line);
+static void wait_cursor(int on);
+static int  a_pollkey2(void){Event e; while(next_event(&e)) if(e.what==3||e.what==5) return (e.message&0xFF)|(e.mods&0x100); return -1;}
+/* an 8x8 character at any x, opaque (like the Terminal's) */
+static void mono_char(int x,int y,char c,int white){ if(c<32||c>127)c='?'; const u8*g=font8[c-32]; int r,s=x&7; if(x<0||x>W-8) return;
+  for(r=0;r<8&&y+r<H;r++){ u8 v=g[r]; if(white) v=~v; u8*p=scr+((y+r)<<6)+(x>>3);
+    if(!s){ *p=v; continue; } p[0]=(p[0]&~(0xFF>>s))|(v>>s); p[1]=(p[1]&~(u8)(0xFF<<(8-s)))|(u8)(v<<(8-s)); } }
+static int  a_text2(int x,int y,const char*s,int font,int white){ mhide();
+  if(font==M84_FONT_MONO){ for(;*s;s++,x+=8) mono_char(x,y,*s,white); return x; }
+  return ptext(font?FSM:FS,x,y,s,W,white); }
+static int  a_textwidth(const char*s,int font){ return font==M84_FONT_MONO?8*slen(s):ptw(font?FSM:FS,s); }
+static int  a_alert(const char*l1,const char*l2,int cancel){ return ok_box(l1,l2,cancel); }
+static int  a_fread_at(const char*p,long off,char*b,int m){ int f=resolve(p); if(f<0||fs[f].kind!=K_FILE)return -1;
+  if(off<0||off>fs[f].size) return 0; int n=fs[f].size-off; if(n>m)n=m; memcpy(b,fdata(f)+off,n); return n; }
+static int  a_fappend(const char*p,const char*b,int n){ int f=fs_create(p); if(f<0)return -1; return fs_ins(f,fs[f].size,b,n)?n:-1; }
+static int  a_shell(const char*cmd){ char l[64]; scpy(l,cmd,64); exec(l); return 0; }
+static void a_busy(int on){ wait_cursor(on); }
 const struct m84_api m84_api_table = { M84_MAGIC, M84_API_VERSION, 0,
   a_putc,a_puts,a_putn,a_getline,a_getkey,a_pollkey,a_clear,
   a_fill,a_invert,a_frame,a_text,a_ticks,a_mouse,a_button,a_fread,a_fwrite,
-  sysbeep,a_screen,a_redraw,a_random };
+  sysbeep,a_screen,a_redraw,a_random,
+  a_pollkey2,bbreak,a_text2,a_textwidth,a_alert,ask_box,save_data,a_fread_at,a_fappend,a_shell,a_busy };
 
 static int ac; static char *av[10];
-static int nprog, in_basic, app_running;
-static void wait_cursor(int on);
+static int app_running; static u32 app_mem;
 static int run_app(const char*name){
   int i; char nm[16];
   for(i=0;i<napps;i++){ memcpy(nm,app_ent(i),15); nm[15]=0; if(!sicmp(nm,name)) break; }
   if(i==napps) return 0;
   u32 size=be32(app_ent(i)+20), off=be32(app_ent(i)+16);
   if(size>M84_APP_MAX||size<12){ kputs(name); kputs(": bad app size\n"); return 1; }
-  if(in_basic){ kputs("?QUIT BASIC FIRST\n"); return 1; }
+  if(app_running){ kputs(name); kputs(": an app is already running\n"); return 1; }
 #ifdef HOST
   (void)off; kputs("[host] would run app "); kputs(nm); kputc('\n');
 #else
   u8 *base=APPAREA; int r;
-  nprog=0;                                        /* the app area held the BASIC program */
   wait_cursor(1); r=rom_disk(0,m84_appsoff+off,base,(size+511)&~511); wait_cursor(0);
   if(r){ kputs(name); kputs(": cannot read it from the disk (error "); kputi(r); kputs(")\n"); return 1; }
   /* trailer: nrel, imglen, memsize; reloc entries (offset/2, u16) follow the image */
@@ -532,80 +548,14 @@ static int run_app(const char*name){
   for(k=0;k<nrel;k++){ const u8*e=base+img+2*k; u32 o=((u32)e[0]<<9)|((u32)e[1]<<1); *(u32*)(base+o)+=(u32)base; }
   term_home(); mhide(); tcursor(0);
   typedef int (*entry_t)(const struct m84_api*,int,char**);
-  app_running=1; ((entry_t)base)(&m84_api_table,ac,av); app_running=0;
+  app_mem=mem; app_running=1; ((entry_t)base)(&m84_api_table,ac,av); app_running=0;
   redraw_all();
 #endif
   return 1;
 }
 
-/* ---------------- BASIC ---------------- */
-/* The program lives in the app area (running an app erases it). */
-#define NPL 150
-struct pline { u16 num; char t[58]; };
-#define prog ((struct pline*)APPAREA)                  /* 150 x 60 = 9000 bytes */
-static int vars[26]; static const char *bp; static int berr, bpc, brun;
-static int gstk[16], gsp; struct ffr { int v, lim, step, line; }; static struct ffr fstk[8]; static int fsp;
-static void bsp(void){while(*bp==' ')bp++;}
-static int kw(const char*k){ bsp(); int i=0; while(k[i]&&bp[i]==k[i])i++; if(k[i])return 0; bp+=i; return 1; }
-static int bexpr(void);
-static int bclose(int v){ bsp(); if(*bp==')')bp++; else berr=1; return v; }
-static int bprim(void){ bsp(); int v=0;
-  if(*bp=='('){bp++; return bclose(bexpr());}
-  if(*bp=='-'){bp++; return -bprim();}
-  if(*bp>='0'&&*bp<='9'){ while(*bp>='0'&&*bp<='9') v=v*10+(*bp++-'0'); return v; }
-  if(kw("RND(")){ int n=bclose(bexpr()); return n>0?rnd()%n:0; }
-  if(kw("ABS(")){ int n=bclose(bexpr()); return n<0?-n:n; }
-  if(*bp>='A'&&*bp<='Z') return vars[*bp++-'A'];
-  berr=1; return 0; }
-static int bmul(void){ int v=bprim(); for(;;){ bsp();
-  if(*bp=='*'){bp++; v=v*bprim();}
-  else if(*bp=='/'){bp++; int d=bprim(); if(!d){berr=2;return 0;} v=v/d;}
-  else return v; } }
-static int badd(void){ int v=bmul(); for(;;){ bsp(); if(*bp=='+'){bp++;v+=bmul();} else if(*bp=='-'){bp++;v-=bmul();} else return v; } }
-static int bexpr(void){ int a=badd(); bsp();
-  if(bp[0]=='<'&&bp[1]=='>'){bp+=2;return a!=badd();}
-  if(bp[0]=='<'&&bp[1]=='='){bp+=2;return a<=badd();}
-  if(bp[0]=='>'&&bp[1]=='='){bp+=2;return a>=badd();}
-  if(*bp=='<'){bp++;return a<badd();}
-  if(*bp=='>'){bp++;return a>badd();}
-  if(*bp=='='){bp++;return a==badd();}
-  return a; }
-static int findline(int n){int i;for(i=0;i<nprog;i++)if(prog[i].num==n)return i;return -1;}
-static int bgoto(int n){ int i=findline(n); if(i<0){berr=3;return -1;} bpc=i; return 1; }
-static int bvar(void){ bsp(); if(*bp<'A'||*bp>'Z'){berr=1;return -1;} return *bp++-'A'; }
-static int bstmt(void){
-  bsp(); if(!*bp||kw("REM")) return 0;
-  if(kw("PRINT")||kw("?")){ int nl=1; for(;;){ bsp(); if(!*bp)break;
-      if(*bp=='"'){ bp++; while(*bp&&*bp!='"')kputc(*bp++); if(*bp)bp++; }
-      else { int v=bexpr(); if(berr)return -1; kputi(v); }
-      nl=1; bsp(); if(*bp==';'){bp++;nl=0;} else if(*bp==','){bp++;kputc(' ');nl=0;} else break; }
-    if(nl)kputc('\n'); return *bp?-1:0; }
-  if(kw("CLS")){ mhide(); tclear(); return 0; }
-  if(kw("BEEP")){ sysbeep(); return 0; }
-  if(kw("END")||kw("STOP")) return 2;
-  if(kw("GOTO")){ int n=bexpr(); if(berr)return -1; if(!brun){berr=4;return -1;} return bgoto(n); }
-  if(kw("GOSUB")){ int n=bexpr(); if(berr)return -1; if(!brun||gsp>=16){berr=4;return -1;} gstk[gsp++]=bpc+1; return bgoto(n); }
-  if(kw("RETURN")){ if(!gsp){berr=5;return -1;} bpc=gstk[--gsp]; return 1; }
-  if(kw("IF")){ int c=bexpr(); if(berr)return -1; if(!kw("THEN")){berr=1;return -1;} bsp();
-    if(*bp>='0'&&*bp<='9'){ int n=bexpr(); if(!c)return 0; if(!brun){berr=4;return -1;} return bgoto(n); }
-    return c?bstmt():0; }
-  if(kw("FOR")){ int v=bvar(); if(v<0)return -1; bsp(); if(*bp!='='){berr=1;return -1;} bp++;
-    vars[v]=bexpr(); if(!kw("TO")){berr=1;return -1;} int lim=bexpr(), st=1; if(kw("STEP")) st=bexpr();
-    if(berr)return -1; if(!brun||fsp>=8){berr=4;return -1;}
-    fstk[fsp].v=v; fstk[fsp].lim=lim; fstk[fsp].step=st; fstk[fsp].line=bpc+1; fsp++; return 0; }
-  if(kw("NEXT")){ if(!fsp){berr=6;return -1;} struct ffr*f=&fstk[fsp-1]; vars[f->v]+=f->step;
-    if(f->step>=0?vars[f->v]<=f->lim:vars[f->v]>=f->lim){ bpc=f->line; return 1; } fsp--; return 0; }
-  if(kw("INPUT")){ bsp(); if(*bp=='"'){ bp++; while(*bp&&*bp!='"')kputc(*bp++); if(*bp)bp++; bsp(); if(*bp==';'||*bp==',')bp++; }
-    int v=bvar(); if(v<0)return -1; char b[32]; kputs("? "); readline(b,32);
-    const char*sv=bp; bp=b; bsp(); int neg=0,x=0; if(*bp=='-'){neg=1;bp++;} while(*bp>='0'&&*bp<='9')x=x*10+(*bp++-'0');
-    vars[v]=neg?-x:x; bp=sv; return 0; }
-  kw("LET"); bsp();
-  if(*bp>='A'&&*bp<='Z'){ int v=*bp++-'A'; bsp(); if(*bp=='='){ bp++; int x=bexpr(); if(berr)return -1; vars[v]=x; bsp(); return *bp?-1:0; } }
-  berr=1; return -1;
-}
-static const char *berrs[7]={"SYNTAX ERROR","SYNTAX ERROR","DIVISION BY ZERO","UNDEFINED LINE","ILLEGAL DIRECT","RETURN WITHOUT GOSUB","NEXT WITHOUT FOR"};
-static void berror(void){ kputc('?'); kputs(berrs[berr>0&&berr<7?berr:0]); if(brun&&bpc<nprog){kputs(" IN ");kputi(prog[bpc].num);} kputc('\n'); }
-static char tahead[32]; static int tah, tat;   /* keys typed while a program runs */
+/* keys typed while a program runs (it checks for Command-period) wait here */
+static char tahead[32]; static int tah, tat;
 static int bbreak(void){
 #ifdef HOST
   return 0;
@@ -619,46 +569,6 @@ static int bbreak(void){
 static int next_event(Event*e){
   if(tah!=tat){ e->what=3; e->message=(u8)tahead[tah]; e->mods=0; tah=(tah+1)&31; return 1; }
   return get_event(e);
-}
-static void brun_prog(void){
-  memset(vars,0,sizeof vars); gsp=fsp=0; bpc=0; brun=1; seed^=TICKS|1;
-  while(bpc<nprog){ bp=prog[bpc].t; berr=0; int r=bstmt();
-    if(r<0){ if(!berr)berr=1; berror(); break; }
-    if(r==2) break; if(r==0) bpc++;
-    if(bbreak()){ kputs("\nBREAK\n"); break; } }
-  brun=0; }
-static void bstore(int num,const char*t){ int i=findline(num); while(*t==' ')t++;
-  if(!*t){ if(i>=0){ for(;i<nprog-1;i++)prog[i]=prog[i+1]; nprog--; } return; }
-  if(i<0){ if(nprog>=NPL){kputs("?OUT OF MEMORY\n");return;} i=nprog; while(i>0&&prog[i-1].num>num){prog[i]=prog[i-1];i--;} nprog++; prog[i].num=num; }
-  scpy(prog[i].t,t,58); }
-static void bupper(char*s){ int q=0; for(;*s;s++){ if(*s=='"')q=!q; else if(!q&&*s>='a'&&*s<='z')*s-=32; } }
-static int bline(char*s){ while(*s==' ')s++; if(*s<'0'||*s>'9')return 0; int n=0; while(*s>='0'&&*s<='9')n=n*10+(*s++-'0'); bstore(n,s); return 1; }
-static void blist(void){ int i; for(i=0;i<nprog;i++){ kputi(prog[i].num); kputc(' '); kputs(prog[i].t); kputc('\n'); } }
-static int bload(const char*path){ int f=resolve(path); if(f<0||fs[f].kind!=K_FILE){kputs("?FILE NOT FOUND\n");return 0;}
-  nprog=0; char ln[64]; int j=0,k; for(k=0;k<=fs[f].size;k++){ char c=k<fs[f].size?fdata(f)[k]:'\n';
-    if(c=='\n'){ ln[j]=0; bupper(ln); bline(ln); j=0; } else if(j<63) ln[j++]=c; } return 1; }
-static void bsave(const char*path){ int f=fs_create(path); if(f<0){kputs("?CANNOT WRITE\n");return;}
-  fs_cut(f,0,fs[f].size); fs_tolast(f); fs_putc_err=0; outfile=f; blist(); outfile=-1; kputs(fs_putc_err?"?DISK FULL\n":"SAVED\n"); }
-static void bname(const char*o,char*out){ while(*o==' ')o++; if(*o=='"')o++; int n=0; while(*o&&*o!='"'&&n<47)out[n++]=*o++; out[n]=0; }
-static void basic_main(void);
-static void basic(void){ in_basic=1; basic_main(); in_basic=0; }
-static void basic_main(void){
-  if(ac>1){ if(bload(av[1])) brun_prog(); return; }
-  kputs("Minux84 BASIC 0.1   Cmd-. = break\nNEW LIST RUN SAVE LOAD FILES BYE\n");
-  char buf[64], orig[64];
-  for(;;){ kputs("] "); readline(buf,64); scpy(orig,buf,64); bupper(buf);
-    if(bline(buf)) continue;
-    bp=buf; berr=0;
-    if(kw("BYE")||kw("EXIT")||kw("QUIT")) return;
-    if(kw("RUN")){ brun_prog(); continue; }
-    if(kw("LIST")){ blist(); continue; }
-    if(kw("NEW")){ nprog=0; continue; }
-    if(kw("SAVE")){ char n[48]; bname(orig+(bp-buf),n); bsave(n); continue; }
-    if(kw("LOAD")){ char n[48]; bname(orig+(bp-buf),n); if(bload(n)) kputs("LOADED\n"); continue; }
-    if(kw("FILES")){ bp=buf; outfile=-1; }
-    bp=buf; if(kw("FILES")){ int i,n=0; for(i=1;i<NN;i++) if(fs[i].used&&fs[i].parent==cwd&&fs[i].name[0]!='.'){ if(n++%3==2){kputs(fs[i].name);kputc('\n');} else kpad(fs[i].name,16); } if(n%3)kputc('\n'); continue; }
-    bp=buf; int r=bstmt(); if(r<0){ if(!berr)berr=1; berror(); }
-  }
 }
 
 /* ---------------- shell ---------------- */
@@ -716,9 +626,10 @@ static void help(void){
         " ls [-l] cd pwd cat head echo touch mkdir\n"
         " rmdir rm [-r] cp mv wc clear uname [-a]\n"
         " whoami hostname date uptime free df ps\n"
-        " dmesg neofetch history about basic [file]\n"
+        " dmesg neofetch history about sync\n"
         " reboot shutdown help\n"
-        "Apps in /apps run by name (see SDK).\n"
+        "Apps in /apps run by name: basic [file],\n"
+        " paint [file], hello, sketch (see the SDK).\n"
         "Redirect: cmd > file   cmd >> file\n");
 }
 static char hist[8][64]; static int nhist;
@@ -785,7 +696,6 @@ static void exec(char*line){
   else if(!scmp(c,"neofetch")) neofetch();
   else if(!scmp(c,"history")){ for(i=0;i<nhist;i++){kputs("  ");kputn(i+1);kputs("  ");kputs(hist[i]);kputc('\n');} }
   else if(!scmp(c,"about")) about();
-  else if(!scmp(c,"basic")) basic();
   else if(!scmp(c,"reboot")) reboot();
 #ifndef HOST
   else if(!scmp(c,"crashtest")) asm volatile("illegal");   /* shows the crash screen */
@@ -1028,10 +938,15 @@ static void open_da(int kind){
 static int notepad_node(void){ int f=resolve("/home/user/notepad.txt"); if(f<0) f=fs_create("/home/user/notepad.txt"); return f; }
 
 /* modal boxes */
-#define save (APPAREA+0x2400)        /* up to 7K, after the BASIC program */
-static int sx0,sy0,sbw,sh;
-static void save_rect(int bx,int y,int bw,int h){ int r; sx0=bx;sy0=y;sbw=bw;sh=h; for(r=0;r<h;r++) memcpy(save+r*bw,scr+((y+r)<<6)+bx,bw); }
-static void restore_rect(void){ int r; for(r=0;r<sh;r++) memcpy(scr+((sy0+r)<<6)+sx0,save+r*sbw,sbw); }
+/* What a menu or dialog covers is kept in the app area: all of it is free
+   unless an app runs, then the part after the app. If it does not fit, the
+   area is left white afterwards (the app redraws). */
+static int sx0,sy0,sbw,sh,s_ok;
+static u8 *save_buf(int*room){ u32 o=app_running?((app_mem+3)&~3):0; *room=0x4000-(int)o; return APPAREA+o; }
+static void save_rect(int bx,int y,int bw,int h){ int r,room; u8*sv=save_buf(&room); sx0=bx;sy0=y;sbw=bw;sh=h; s_ok=bw*h<=room;
+  if(s_ok) for(r=0;r<h;r++) memcpy(sv+r*bw,scr+((y+r)<<6)+bx,bw); }
+static void restore_rect(void){ int r,room; u8*sv=save_buf(&room);
+  for(r=0;r<sh;r++){ u8*d=scr+((sy0+r)<<6)+sx0; if(s_ok) memcpy(d,sv+r*sbw,sbw); else memset(d,0,sbw); } }
 static void wait_click(void){
 #ifndef HOST
   Event e; for(;;){ if(get_event(&e)&&(e.what==1||e.what==3))break; if(MOUSEH!=mx||MOUSEV!=my){mhide();mshow();} }
@@ -1080,6 +995,28 @@ static int ok_box(const char*l1,const char*l2,int cancel){
 #endif
   mhide(); restore_rect(); mshow(); return r; }
 static int alert(const char*l1,const char*l2){ return ok_box(l1,l2,1); }
+/* a prompt, a text field (buf holds the default) and OK / Cancel */
+static int ask_box(const char*prompt,char*buf,int max){
+  mhide(); tcursor(0); int x0=112,y=104,x1=400,r=-1,n=slen(buf),blink=0; u32 t=TICKS; box(x0,y,x1,y+112);
+  ptext(FS,x0+20,y+16,prompt,x1-12,0); frame(x0+20,y+38,x1-20,y+60);
+  button(x1-168,y+76,x1-104,"OK",1); button(x1-84,y+76,x1-20,"Cancel",0);
+  for(;;){
+    mhide(); rect(x0+22,y+40,x1-22,y+58,P_WHITE); int e=ptext(FS,x0+26,y+43,buf,x1-24,0);
+    if(blink) rect(e+1,y+42,e+2,y+56,P_BLACK); mshow();
+#ifdef HOST
+    r=1; break;
+#else
+    Event ev; int got=0;
+    while(!got){ if(MOUSEH!=mx||MOUSEV!=my){mhide();mshow();} if(TICKS-t>=30){ t=TICKS; blink=!blink; break; } got=get_event(&ev); }
+    if(!got) continue;
+    if(ev.what==1&&ev.v>=y+76&&ev.v<y+96){ if(ev.h>=x1-168&&ev.h<x1-104){ r=1; break; } if(ev.h>=x1-84&&ev.h<x1-20){ r=0; break; } }
+    if(ev.what==3||ev.what==5){ char c=ev.message&0xFF; blink=1;
+      if(c=='\r'){ r=1; break; } if(c==27){ r=0; break; }
+      if(c==8){ if(n) buf[--n]=0; }
+      else if(c>=32&&c<127&&n<max-1&&ptw(FS,buf)<x1-x0-64){ buf[n++]=c; buf[n]=0; } }
+#endif
+  }
+  mhide(); restore_rect(); mshow(); return r; }
 /* ---- saving: the data area goes back to the floppy ---- */
 static void wait_cursor(int on){ mhide(); cdata=on?wdata:adata; cmask=on?wmask:amask; mshow(); }
 static int save_data(void){
