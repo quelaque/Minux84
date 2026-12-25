@@ -1,0 +1,100 @@
+#!/usr/bin/env python3
+"""Make src/pfont.h: the proportional fonts of the desktop.
+
+usage: mkpfont.py helvB12-ISO8859-1.pcf.gz helvR10-ISO8859-1.pcf.gz > src/pfont.h
+
+The two fonts come from the Adobe 75 dpi bitmap fonts of X11 (Debian/Ubuntu
+package xfonts-75dpi), which Adobe and Digital Equipment let anyone use, copy
+and change, provided their notice is kept (it is copied into the header):
+  * the system font (menus, window titles, dialogs): Helvetica Bold 12 pixel
+  * the small font (icon names, Finder lists): Helvetica 10 pixel
+Two glyphs are drawn here for the system font: 127 = the command key sign,
+128 = a check mark.
+
+Each font is a strike, as in the original Macintosh FONT resource: one wide
+bitmap with every glyph side by side, and a table of where each glyph starts.
+A glyph is exactly as wide as its advance (a glyph whose ink would reach
+outside it is moved or widened), at most 16 pixels."""
+import gzip, io, sys
+from PIL import PcfFontFile
+
+NOTICE = """ * Font data from the X11 75 dpi bitmap fonts (helvB12, helvR10):
+ *   Copyright 1984-1989, 1994 Adobe Systems Incorporated.
+ *   Copyright 1988, 1994 Digital Equipment Corporation.
+ *   Permission to use, copy, modify, distribute and sell this software
+ *   and its documentation for any purpose and without fee is hereby
+ *   granted, provided that the above copyright notices appear in all
+ *   copies and that both those copyright notices and this permission
+ *   notice appear in supporting documentation, and that the names of
+ *   Adobe Systems and Digital Equipment Corporation not be used in
+ *   advertising or publicity pertaining to distribution of the software
+ *   without specific, written prior permission. Adobe Systems and
+ *   Digital Equipment Corporation make no representations about the
+ *   suitability of this software for any purpose. It is provided "as
+ *   is" without express or implied warranty."""
+
+CMD = ["..XX...XX..", ".X..X.X..X.", ".X..X.X..X.", "..XXXXXXX..", "....X.X....",
+       "..XXXXXXX..", ".X..X.X..X.", ".X..X.X..X.", "..XX...XX.."]           # 9 rows, cap height
+CHECK = ["........X.", ".......XX.", "......XX..", "X....XX...", "XX..XX....", ".XXXX.....", "..XX......"]
+
+def load(path):
+    f = PcfFontFile.PcfFontFile(io.BytesIO(gzip.open(path).read()), "iso8859-1")
+    glyphs = {}
+    for c in range(32, 127):
+        g = f.glyph[c]
+        (dx, _), (x0, y0, x1, y1), _, im = g
+        ink = im.convert("L") if im.size[0] and im.size[1] else None
+        pix = set()
+        if ink:
+            for yy in range(ink.size[1]):
+                for xx in range(ink.size[0]):
+                    if ink.getpixel((xx, yy)): pix.add((x0 + xx, y0 + yy))   # y relative to baseline (negative = up)
+        if pix and min(x for x, y in pix) < 0:          # ink left of the origin (j): move it right
+            k = -min(x for x, y in pix); pix = {(x + k, y) for x, y in pix}; dx += k
+        if pix: dx = max(dx, max(x for x, y in pix) + 1)
+        assert dx <= 16, "glyph %r wider than 16 pixels" % chr(c)
+        glyphs[c] = (dx, pix)
+    return glyphs
+
+def custom(rows, left, adv):
+    pix = set()
+    for r, line in enumerate(rows):
+        for x, ch in enumerate(line):
+            if ch == "X": pix.add((left + x, r - len(rows)))
+    return adv, pix
+
+def strike(name, glyphs, last):
+    asc = max(-y for c in glyphs for (x, y) in glyphs[c][1])
+    desc = max(y + 1 for c in glyphs for (x, y) in glyphs[c][1])
+    height = asc + desc
+    loc = [0]
+    for c in range(32, last + 1):
+        loc.append(loc[-1] + glyphs.get(c, (0, set()))[0])
+    width = loc[-1]; rowbytes = (width + 7) // 8 + 2          # 2 spare bytes: the drawing code reads 3 at a time
+    rows = [[0] * rowbytes for _ in range(height)]
+    clipped = []
+    for i, c in enumerate(range(32, last + 1)):
+        adv, pix = glyphs.get(c, (0, set()))
+        for (x, y) in pix:
+            if not 0 <= x < adv: clipped.append(chr(c)); continue
+            X = loc[i] + x; Y = y + asc
+            rows[Y][X >> 3] |= 0x80 >> (X & 7)
+    out = ["/* %s: %d glyphs (32..%d), %d rows (ascent %d), %d bytes per row */"
+           % (name, last - 31, last, height, asc, rowbytes)]
+    out.append("static const u16 %s_loc[%d]={%s};" % (name, len(loc), ",".join(map(str, loc))))
+    out.append("static const u8 %s_bits[%d]={" % (name, height * rowbytes))
+    for r in rows: out.append("  " + ",".join("0x%02X" % b for b in r) + ",")
+    out.append("};")
+    out.append("static const struct pfont %s={%d,%d,%d,%d,%s_loc,%s_bits};" % (name, height, asc, rowbytes, last, name, name))
+    if clipped: print("%s: ink outside the advance clipped in %r" % (name, "".join(sorted(set(clipped)))), file=sys.stderr)
+    return "\n".join(out), height * rowbytes + 2 * len(loc)
+
+sysf = load(sys.argv[1]); small = load(sys.argv[2])
+sysf[127] = custom(CMD, 1, 13)
+sysf[128] = custom(CHECK, 1, 12)
+a, na = strike("F_SYS", sysf, 128)
+b, nb = strike("F_SMALL", small, 126)
+print("/* Generated by tools/mkpfont.py: the desktop's proportional fonts.\n" + NOTICE + "\n */")
+print("struct pfont { u8 height, ascent, rowbytes, last; const u16 *loc; const u8 *bits; };")
+print(a); print(b)
+print("/* %d + %d bytes */" % (na, nb), file=sys.stderr)

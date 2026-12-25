@@ -13,6 +13,7 @@
 #endif
 typedef unsigned char u8; typedef unsigned short u16; typedef unsigned int u32;
 #include "font.h"
+#include "pfont.h"
 #include "logo.h"
 #include "icons.h"
 #include "minux84.h"
@@ -282,6 +283,31 @@ static void dstr(int bx,int y,const char*s,u8 xo){while(*s&&bx<64)dchar(bx++,y,*
 static void dctr(int y,const char*s){dstr(32-slen(s)/2,y,s,0);}
 static void sysbeep(void){ u32 i,j; for(j=0;j<2;j++){ u32*p=(u32*)scr; for(i=0;i<64*342/4;i++) p[i]=~p[i]; } }  /* visual beep */
 static void dim(int bx,int y,int n){ int r,b; for(r=0;r<8;r++){u8 m=((y+r)&1)?0xAA:0x55; for(b=bx;b<bx+n&&b<64;b++) scr[((y+r)<<6)+b]&=m;} }
+/* gray out a pixel rectangle: keep every other pixel (disabled items) */
+static void dimr(int x0,int y0,int x1,int y1){
+  int y,b; if(x0<0)x0=0; if(x1>W)x1=W; if(x0>=x1) return;
+  int b0=x0>>3, b1=(x1-1)>>3; u8 e0=0xFF>>(x0&7), e1=(u8)(0xFF<<(7-((x1-1)&7)));
+  for(y=y0;y<y1;y++){ u8 m=(y&1)?0xAA:0x55; u8*r=scr+(y<<6);
+    for(b=b0;b<=b1;b++){ u8 e=(b==b0?e0:0xFF)&(b==b1?e1:0xFF); r[b]&=(u8)~e|m; } } }
+
+/* proportional text (src/pfont.h): FS is the system font (menus, titles,
+   dialogs), FSM the small one (icon names, lists). y is the top of the
+   line; white draws white ink (on black); xmax clips. Returns the end x. */
+#define FS  (&F_SYS)
+#define FSM (&F_SMALL)
+static int ptw(const struct pfont*f,const char*s){ int w=0; for(;*s;s++){ u8 c=*s; if(c<32||c>f->last)c='?'; w+=f->loc[c-31]-f->loc[c-32]; } return w; }
+static int ptext(const struct pfont*f,int x,int y,const char*s,int xmax,int white){
+  for(;*s;s++){ u8 c=*s; if(c<32||c>f->last)c='?';
+    int g0=f->loc[c-32], w=f->loc[c-31]-g0, r; if(x+w>xmax) break;
+    if(x>=0&&x+w<=W) for(r=0;r<f->height;r++){ int yy=y+r; if(yy<0||yy>=H) continue;
+      const u8*sb=f->bits+r*f->rowbytes+(g0>>3);
+      u32 v=((((u32)sb[0]<<16)|((u32)sb[1]<<8)|sb[2])<<(g0&7))&(0xFFFFFFu&~(0xFFFFFFu>>w));
+      if(!v) continue;
+      v>>=x&7; u8*p=scr+(yy<<6)+(x>>3); int k;
+      for(k=0;k<3&&(x>>3)+k<64;k++){ u8 b=v>>(16-8*k); if(white) p[k]&=~b; else p[k]|=b; } }
+    x+=w; }
+  return x; }
+static void pctr(const struct pfont*f,int cx,int y,const char*s){ ptext(f,cx-ptw(f,s)/2,y,s,W,0); }
 
 /* mouse pointer with save-under */
 static const u16 adata[16]={0x0000,0x4000,0x6000,0x7000,0x7800,0x7C00,0x7E00,0x7F00,0x7F80,0x7C00,0x6C00,0x4600,0x0600,0x0300,0x0300,0x0000};
@@ -333,6 +359,7 @@ static void kputc(char c){
 }
 static void kputs(const char*s){while(*s)kputc(*s++);}
 static void kputn(u32 n){char b[12];int i=0;do{b[i++]='0'+n%10;n/=10;}while(n);while(i)kputc(b[--i]);}
+static void num_str(u32 n,char*o){ char b[12]; int i=0,k=0; do{b[i++]='0'+n%10;n/=10;}while(n); while(i) o[k++]=b[--i]; o[k]=0; }
 static void kputi(int n){ if(n<0){kputc('-');n=-n;} kputn(n); }
 static void kput2(u32 n){kputc('0'+n/10);kputc('0'+n%10);}
 static void kpad(const char*s,int w){kputs(s);w-=slen(s);while(w-->0)kputc(' ');}
@@ -788,9 +815,8 @@ static void blit32(int x,int y,const u32*rows,int sel){
     while(!(v&(0x80000000UL>>c0)))c0++; while(!(v&(0x80000000UL>>c1)))c1--;
     for(c=c0;c<=c1;c++) pset(x+c,y+r,(int)((v>>(31-c))&1)^sel); } }
 static void icon_label(int x,int y,const char*s,int sel){
-  int n=slen(s); if(n>10)n=10; char t[13]; scpy(t,s,n+1);
-  int bx=(x+16)/8-n/2; if(bx<0)bx=0; if(bx+n>64)bx=64-n;
-  rect(bx*8-2,y,(bx+n)*8+2,y+10,sel?P_BLACK:P_WHITE); dstr(bx,y+1,t,sel?0xFF:0); }
+  int w=ptw(FSM,s), lx=x+16-w/2; if(lx<2)lx=2; if(lx+w>W-2)lx=W-2-w;
+  rect(lx-2,y,lx+w+2,y+11,sel?P_BLACK:P_WHITE); ptext(FSM,lx,y+1,s,W,sel); }
 static void glyph8(int bx,int y,const u8*g){ int i; for(i=0;i<8;i++) scr[((y+i)<<6)+bx]|=g[i]; }
 static const u8 G_CHECK[8]={0x00,0x01,0x02,0x44,0x28,0x10,0x00,0x00};
 
@@ -822,14 +848,13 @@ static int win_open(int kind,int x,int y,int w,int h,const char*title){
 static void win_close(int i){ win_unlink(i); if(i==term_win){ term_win=-1; tvis=0; } wins[i].kind=0; redraw_all(); }
 static int win_at(int x,int y){ int k; for(k=nwz-1;k>=0;k--){ struct win*p=&wins[wz[k]]; if(x>=p->x0&&x<=p->x1&&y>=p->y0&&y<=p->y1) return wz[k]; } return -1; }
 
-/* the Finder's view of the RAM filesystem */
-
+/* the Finder's view of the file system */
 static int fold_items(int node,int*out){ int i,n=0; for(i=1;i<NN;i++) if(fs[i].used&&fs[i].parent==node&&fs[i].name[0]!='.') out[n++]=i; return n; }
 static int endswith(const char*s,const char*e){ int a=slen(s),b=slen(e); return a>=b&&!scmp(s+a-b,e); }
 static const u32 *item_icon(int n){ if(isdir(n)) return ic_folder; if(fs[n].kind==K_APP) return logo32; if(endswith(fs[n].name,".bas")) return ic_basdoc; return ic_doc; }
 static const char *item_kind(int n){ if(isdir(n)) return "folder"; if(fs[n].kind==K_APP) return "program"; if(endswith(fs[n].name,".bas")) return "BASIC"; return "document"; }
 static int trash_full(void){ int it[NN]; return fold_items(trashdir,it)>0; }
-/* icon view: 88x50 cells (names up to 10 characters); list view: 12-pixel rows */
+/* icon view: 88x50 cells; list view: 12-pixel rows below a header */
 static int fold_cols(struct win*w){ int c=(w->x1-w->x0-8)/88; return c<1?1:c; }
 static void cell_xy(struct win*w,int k,int*x,int*y){ int c=fold_cols(w); *x=w->x0+32+(k%c)*88; *y=w->y0+26+(k/c)*50; }
 static int fold_hit(struct win*w,int x,int y){
@@ -841,13 +866,14 @@ static void draw_folder(struct win*w){
   int it[NN],n=fold_items(w->node,it),k,bx=w->x0/8+1;
   if(!w->view){ for(k=0;k<n;k++){ int ix,iy; cell_xy(w,k,&ix,&iy); if(iy+44>w->y1) break;
       blit32(ix,iy,item_icon(it[k]),w->sel==it[k]); icon_label(ix,iy+33,fs[it[k]].name,w->sel==it[k]); } return; }
-  dstr(bx,w->y0+24,"Name",0); dstr(bx+15,w->y0+24,"Size",0); dstr(bx+21,w->y0+24,"Kind",0);
+  int xs=w->x0+150, xk=w->x0+162; (void)bx;
+  ptext(FSM,w->x0+10,w->y0+23,"Name",W,0); ptext(FSM,xs-ptw(FSM,"Size"),w->y0+23,"Size",W,0); ptext(FSM,xk,w->y0+23,"Kind",W,0);
   rect(w->x0+1,w->y0+34,w->x1,w->y0+35,P_GRAY);
   if(w->view==2){ int i,j; for(i=0;i<n;i++) for(j=i+1;j<n;j++) if(fs[it[j]].size>fs[it[i]].size){ int t=it[i];it[i]=it[j];it[j]=t; } }
-  for(k=0;k<n;k++){ int y=w->y0+38+k*12, s=isdir(it[k])?0:fs[it[k]].size; if(y+10>w->y1) break;
-    char b[8]; int m=0; do{ b[m++]='0'+s%10; s/=10; }while(s); char t[8]; int q; for(q=0;q<m;q++) t[q]=b[m-1-q]; t[m]=0;
-    dstr(bx,y,fs[it[k]].name,0); if(!isdir(it[k])) dstr(bx+19-m,y,t,0); dstr(bx+21,y,item_kind(it[k]),0);
-    if(w->sel==it[k]) inv(w->x0+2,y-2,w->x1-1,y+10); } }
+  for(k=0;k<n;k++){ int y=w->y0+38+k*12; if(y+11>w->y1) break;
+    char t[12]; num_str(fs[it[k]].size,t);
+    ptext(FSM,w->x0+10,y,fs[it[k]].name,xs-34,0); if(!isdir(it[k])) ptext(FSM,xs-ptw(FSM,t),y,t,W,0); ptext(FSM,xk,y,item_kind(it[k]),w->x1-2,0);
+    if(w->sel==it[k]) inv(w->x0+2,y-1,w->x1-1,y+11); } }
 
 /* text editor (documents and the Note Pad): typing adds at the end */
 static void draw_text(struct win*w){
@@ -875,24 +901,17 @@ static void calc_key(struct win*w,char k){
     if(w->op&&w->ent) w->a=calc_apply(w->a,w->b,w->op); else if(w->ent||!w->op) w->a=w->b;
     w->op=(k=='='||k=='\r')?0:k; w->ent=0; w->b=w->a; } }
 static void draw_calc(struct win*w){
-  int x=w->x0+8,y=w->y0+26,k; char s[12]; int v=w->ent?w->b:w->a, neg=v<0, m=0; u32 u=neg?-v:v;
-  frame(x,y,w->x1-7,y+18); do{ s[m++]='0'+u%10; u/=10; }while(u); if(neg) s[m++]='-';
-  for(k=0;k<m;k++) dchar((w->x1-8)/8-1-k,y+5,s[k],0);
-  for(k=0;k<16;k++){ int bx=x+(k%4)*24, by=y+24+(k/4)*20; frame(bx,by,bx+22,by+18);
+  int x=w->x0+8,y=w->y0+26,k; char s[13]; int v=w->ent?w->b:w->a;
+  frame(x,y,w->x1-7,y+18); if(v<0){ s[0]='-'; num_str(-v,s+1); } else num_str(v,s);
+  ptext(FS,w->x1-12-ptw(FS,s),y+3,s,W,0);
+  for(k=0;k<16;k++){ int bx=x+(k%4)*24, by=y+24+(k/4)*20; char c[2]={calc_keys[k],0}; frame(bx,by,bx+22,by+18);
     rect(bx,by,bx+1,by+1,P_WHITE); rect(bx+21,by,bx+22,by+1,P_WHITE); rect(bx,by+17,bx+1,by+18,P_WHITE); rect(bx+21,by+17,bx+22,by+18,P_WHITE);
-    dchar(bx/8+1,by+5,calc_keys[k],0); } }
+    pctr(FS,bx+11,by+3,c); } }
 
 /* Alarm Clock */
-static void fmt2(char*p,u32 v){ p[0]='0'+v/10; p[1]='0'+v%10; }
 static void draw_clockwin(struct win*w){
-  u32 t=TIMEG, s=t%86400, days=t/86400, y=1904; char b[11]; int m=0;
-  fmt2(b,s/3600); b[2]=':'; fmt2(b+3,(s/60)%60); b[5]=':'; fmt2(b+6,s%60); b[8]=0;
-  dstr(w->x0/8+2,w->y0+26,b,0);
-  for(;;){ u32 dy=(y%4==0)?366:365; if(days<dy)break; days-=dy; y++; }
-  static const u8 md[12]={31,28,31,30,31,30,31,31,30,31,30,31};
-  for(;m<12;m++){ u32 d=md[m]+(m==1&&y%4==0); if(days<d)break; days-=d; }
-  b[0]='0'+y/1000; b[1]='0'+(y/100)%10; b[2]='0'+(y/10)%10; b[3]='0'+y%10; b[4]='-'; fmt2(b+5,m+1); b[7]='-'; fmt2(b+8,days+1); b[10]=0;
-  dstr(w->x0/8+2,w->y0+38,b,0); }
+  char b[20]; date_str(TIMEG,b); int cx=(w->x0+w->x1)/2;
+  pctr(FS,cx,w->y0+23,b+11); b[10]=0; pctr(FSM,cx,w->y0+37,b); }
 
 /* Puzzle: slide the numbered tiles into order */
 static void puzzle_move(struct win*w,int c){ int z,k; for(z=0;z<16&&w->t[z];z++);
@@ -901,15 +920,15 @@ static void draw_puzzle(struct win*w){ int k,ok=1;
   for(k=0;k<16;k++){ int x=w->x0+8+(k%4)*24, y=w->y0+24+(k/4)*24, v=w->t[k];
     if(!v){ rect(x,y,x+24,y+24,P_GRAY); continue; }
     frame(x,y,x+24,y+24); if(v!=k+1) ok=0;
-    if(v<10) dchar(x/8+1,y+8,'0'+v,0); else { dchar(x/8,y+8,'1',0); dchar(x/8+1,y+8,'0'+v-10,0); } }
+    char t[4]; num_str(v,t); pctr(FS,x+12,y+6,t); }
   scpy(w->title,ok&&!w->t[15]?"Solved!":"Puzzle",16); }
 
 /* Control Panel: the desktop pattern */
 static void draw_ctrl(struct win*w){ int k;
-  dstr(w->x0/8+2,w->y0+26,"Desktop pattern",0);
+  ptext(FS,w->x0+16,w->y0+24,"Desktop pattern",W,0);
   for(k=0;k<4;k++){ int x=w->x0+16+k*44, y=w->y0+42; rect(x,y,x+32,y+24,desk_pats[k]); frame(x,y,x+32,y+24);
     if(k==desk_pat){ frame(x-3,y-3,x+35,y+27); frame(x-2,y-2,x+34,y+26); } }
-  dstr(w->x0/8+2,w->y0+76,"Click to choose.",0); }
+  ptext(FSM,w->x0+16,w->y0+74,"Click a pattern to use it.",W,0); }
 
 static void draw_term_win(struct win*w){
   int k,cx=w->x1-8;
@@ -930,8 +949,10 @@ static void draw_win(int i){
   if(w->kind==WK_PUZZLE) draw_content(i);                     /* sets the title */
   if(act){ for(y=w->y0+4;y<w->y0+16;y+=2) rect(w->x0+2,y,w->x1-1,y+1,P_BLACK);
     rect(w->x0+8,w->y0+3,w->x0+21,w->y0+16,P_WHITE); frame(w->x0+9,w->y0+4,w->x0+20,w->y0+15); }
-  n=slen(w->title); { int bx=(w->x0+w->x1)/16-(n+2)/2; if(bx*8<w->x0+24) bx=(w->x0+24)/8;   /* clear of the close box */
-    dchar(bx,w->y0+6,' ',0); dstr(bx+1,w->y0+6,w->title,0); dchar(bx+1+n,w->y0+6,' ',0); }
+  { int tw=ptw(FS,w->title), tx=(w->x0+w->x1)/2-tw/2; if(tx<w->x0+30) tx=w->x0+30;   /* clear of the close box */
+    if(tx+tw>w->x1-8) tw=w->x1-8-tx;
+    rect(tx-6,w->y0+3,tx+tw+6,w->y0+17,P_WHITE); ptext(FS,tx,w->y0+4,w->title,tx+tw,0); }
+  (void)n;
   rect(w->x0,w->y0+19,w->x1+1,w->y0+20,P_BLACK);
   draw_content(i); }
 static void content_refresh(int i){ if(i<0||covered(i)) { if(i>=0) redraw_all(); return; }
@@ -1017,36 +1038,45 @@ static void wait_click(void){
   while(button_down()); while(get_event(&e));
 #endif
 }
-static void button(int bx,int y,int bw,const char*s,int dflt){ int x0=bx*8,x1=(bx+bw)*8;
-  frame(x0,y,x1,y+20); if(dflt){ frame(x0-3,y-3,x1+3,y+23); frame(x0-2,y-2,x1+2,y+22); }
-  rect(x0,y,x0+1,y+1,P_WHITE); rect(x1-1,y,x1,y+1,P_WHITE); rect(x0,y+19,x0+1,y+20,P_WHITE); rect(x1-1,y+19,x1,y+20,P_WHITE);
-  dstr(bx+(bw-slen(s))/2,y+6,s,0); }
-static void box(int bx,int y,int bw,int h){
-  save_rect(bx-1,y-1,bw+2,h+3);
-  rect(bx*8,y,(bx+bw)*8,y+h,P_WHITE); frame(bx*8,y,(bx+bw)*8,y+h); frame(bx*8+3,y+3,(bx+bw)*8-3,y+h-3); frame(bx*8+4,y+4,(bx+bw)*8-4,y+h-4); }
+/* rounded rectangles: inset of each corner row */
+static const u8 RR5[5]={5,3,2,1,1}, RR4[5]={4,2,1,1,0}, RR8[8]={8,6,4,3,2,2,1,1}, RR6[6]={6,4,2,2,1,1};
+static void rrfill(int x0,int y0,int x1,int y1,const u8*p,const u8*o,int n){
+  int y,h=y1-y0; for(y=0;y<h;y++){ int k=y<n?o[y]:h-1-y<n?o[h-1-y]:0; rect(x0+k,y0+y,x1-k,y0+y+1,p); } }
+/* a push button; the default one (Return) has a thick ring */
+static void button(int x0,int y,int x1,const char*s,int dflt){
+  if(dflt){ rrfill(x0-4,y-4,x1+4,y+24,P_BLACK,RR8,8); rrfill(x0-1,y-1,x1+1,y+21,P_WHITE,RR6,6); }
+  rrfill(x0,y,x1,y+20,P_BLACK,RR5,5); rrfill(x0+1,y+1,x1-1,y+19,P_WHITE,RR4,5);
+  pctr(FS,(x0+x1)/2,y+4,s); }
+/* a modal box (saves what it covers; restore_rect puts it back) */
+static void box(int x0,int y0,int x1,int y1){
+  save_rect(x0>>3,y0,((x1+7)>>3)-(x0>>3)+1,y1-y0+1);
+  rect(x0,y0,x1,y1,P_WHITE); frame(x0,y0,x1,y1); frame(x0+3,y0+3,x1-3,y1-3); frame(x0+4,y0+4,x1-4,y1-4); }
 static void about(void){
   mhide(); tcursor(0);
-  int bx=16,y=96,bw=32,h=104; box(bx,y,bw,h);
-  draw_logo32(bx+2,y+9,1);
-  dstr(bx+7,y+15,"Minux84 0.4.0-alpha",0);
-  dstr(bx+7,y+27,"mini Unix for 1984",0);
-  dstr(bx+2,y+48,"A tiny desktop OS for the",0);
-  dstr(bx+2,y+58,"Mac: 128K RAM, 400K disk.",0);
-  button(bx+12,y+74,8,"OK",1);
+  int x0=128,y=92,x1=384; box(x0,y,x1,y+124);
+  draw_logo32(x0/8+2,y+14,1);
+  ptext(FS,x0+64,y+16,"Minux84",W,0); ptext(FSM,x0+64+ptw(FS,"Minux84 "),y+18,"version 0.4.0-alpha",W,0);
+  ptext(FSM,x0+64,y+34,"A little Unix for the 1984 Macintosh:",W,0);
+  ptext(FSM,x0+64,y+46,"128K of memory, a 400K disk.",W,0);
+  ptext(FSM,x0+16,y+64,"Your files are kept on the disk; choose",W,0);
+  ptext(FSM,x0+16,y+76,"Save in the File menu to keep changes.",W,0);
+  button(x1-80,y+94,x1-20,"OK",1);
   mshow(); wait_click(); mhide(); restore_rect(); mshow();
 }
-/* OK (and Cancel); Return means OK */
+/* OK (and Cancel); Return means OK. An alert: the "!" sign, two lines. */
 static int ok_box(const char*l1,const char*l2,int cancel){
-  mhide(); tcursor(0); int bx=17,y=110,bw=30,h=88,r=-1, okx=cancel?bx+4:bx+11; box(bx,y,bw,h);
-  dstr(bx+3,y+16,l1,0); if(l2) dstr(bx+3,y+28,l2,0);
-  button(okx,y+56,8,"OK",1); if(cancel) button(bx+18,y+56,8,"Cancel",0); mshow();
+  mhide(); tcursor(0); int x0=112,y=112,x1=400,r=-1, okx=cancel?x1-168:x1-84; box(x0,y,x1,y+100);
+  rrfill(x0+20,y+18,x0+48,y+46,P_BLACK,RR5,5); rrfill(x0+22,y+20,x0+46,y+44,P_WHITE,RR4,5);
+  rect(x0+32,y+24,x0+36,y+36,P_BLACK); rect(x0+32,y+38,x0+36,y+41,P_BLACK);
+  ptext(FS,x0+64,y+18,l1,x1-12,0); if(l2) ptext(FS,x0+64,y+34,l2,x1-12,0);
+  button(okx,y+64,okx+64,"OK",1); if(cancel) button(x1-84,y+64,x1-20,"Cancel",0); mshow();
 #ifdef HOST
   r=1;
 #else
   Event e; while(r<0){ if(MOUSEH!=mx||MOUSEV!=my){mhide();mshow();}
     if(!get_event(&e)) continue;
     if(e.what==3) r=((e.message&0xFF)=='\r')||!cancel;
-    else if(e.what==1&&e.v>=y+56&&e.v<y+76){ if(e.h>=okx*8&&e.h<(okx+8)*8) r=1; if(cancel&&e.h>=(bx+18)*8&&e.h<(bx+26)*8) r=0; } }
+    else if(e.what==1&&e.v>=y+64&&e.v<y+84){ if(e.h>=okx&&e.h<okx+64) r=1; if(cancel&&e.h>=x1-84&&e.h<x1-20) r=0; } }
 #endif
   mhide(); restore_rect(); mshow(); return r; }
 static int alert(const char*l1,const char*l2){ return ok_box(l1,l2,1); }
@@ -1069,7 +1099,7 @@ static int save_now(int gui){
   int r;
   if(!gui){ r=save_data(); if(r){ kputs("sync: "); kputs(disk_err(r)); kputs(" (error "); kputi(r); kputs(")\n"); }
     else kputs("sync: your files are saved on the disk\n"); return !r; }
-  mhide(); tcursor(0); box(17,124,30,48); dstr(20,144,"Saving your files...",0);
+  mhide(); tcursor(0); box(144,136,368,176); pctr(FS,256,150,"Saving your files on the disk...");
   r=save_data(); mhide(); restore_rect(); mshow();
   if(r) ok_box(disk_err(r),"Your files were not saved.",0);
   return !r; }
@@ -1082,8 +1112,8 @@ static int save_before_leaving(void){
 static void shutdown(void){
   if(!save_before_leaving()) return;
   mhide(); rect(0,0,W,H,P_GRAY); corners();
-  rect(112,136,400,200,P_WHITE); frame(112,136,400,200); frame(115,139,397,197);
-  dctr(152,"Minux84 has shut down."); dctr(172,"You may now switch off your computer.");
+  rect(112,136,400,200,P_WHITE); frame(112,136,400,200); frame(115,139,397,197); frame(116,140,396,196);
+  pctr(FS,256,150,"Minux84 has shut down."); pctr(FS,256,170,"You may now switch off your computer.");
 #ifdef HOST
   exit(0);
 #endif
@@ -1093,7 +1123,8 @@ static void shutdown(void){
 /* menus: "(" = disabled, "-" = separator, "|K" = command-K shortcut */
 #define NM 5
 static const char *mt[NM]={"","File","Edit","View","Special"};
-static const u8 mbx[NM]={1,4,9,14,19}, mtw[NM]={2,4,4,4,7};
+static short mtx[NM], mtw[NM];                 /* where each title is, its width */
+static void menu_layout(void){ int m,x=38; mtx[0]=8; mtw[0]=16; for(m=1;m<NM;m++){ mtx[m]=x; mtw[m]=ptw(FS,mt[m]); x+=mtw[m]+20; } }
 static const char *mi[NM][10]={
   {"About Minux84...","-","Calculator","Note Pad","Alarm Clock","Puzzle","Control Panel",0},
   {"Open|O","Close|W","Save|S","New Folder|N","-","Terminal|T","-","(Print...",0},
@@ -1103,9 +1134,9 @@ static const char *mi[NM][10]={
 static void draw_menubar(void){
   rect(0,0,W,19,P_WHITE); rect(0,19,W,20,P_BLACK); int r,m;
   for(r=0;r<16;r++){ scr[((2+r)<<6)+1]=logo16[r]>>8; scr[((2+r)<<6)+2]=logo16[r]&0xFF; }
-  for(m=1;m<NM;m++) dstr(mbx[m],6,mt[m],0);
+  for(m=1;m<NM;m++) ptext(FS,mtx[m],4,mt[m],W,0);
 }
-static void draw_clock(void){ u32 s=TIMEG%86400; char b[6]; b[0]='0'+s/36000; b[1]='0'+(s/3600)%10; b[2]=':'; b[3]='0'+(s/600)%6; b[4]='0'+(s/60)%10; b[5]=0; dstr(58,6,b,0); }
+static void draw_clock(void){ char b[20]; date_str(TIMEG,b); b[16]=0; rect(456,2,506,18,P_WHITE); ptext(FS,506-ptw(FS,b+11),4,b+11,W,0); }
 static void new_folder(int i){
   char nm[16]; int k; for(k=1;k<20;k++){ scpy(nm,"Empty Folder",16); if(k>1){ nm[12]=' '; nm[13]='0'+k; nm[14]=0; } if(lookup(wins[i].node,nm)<0) break; }
   int f=fs_new(wins[i].node,nm,K_DIR); if(f<0){ sysbeep(); return; } wins[i].sel=f; redraw_all(); }
@@ -1125,33 +1156,40 @@ static void menu_action(int m,int it){
 static int item_ok(int m,int i){ const char*s=mi[m][i]; if(s[0]=='-'||s[0]=='(') return 0;
   int f=front(); if(m==3) return f>=0&&wins[f].kind==WK_FOLDER; if(m==1&&s[0]=='C') return f>=0;
   if(m==4&&i==1) return trash_full(); return 1; }
-static void draw_item(int m,int i,int bx,int y){
-  const char*s=mi[m][i]; char t[20]; int n=0; if(*s=='('||*s=='-') s++;
-  while(s[n]&&s[n]!='|'&&n<19){ t[n]=s[n]; n++; } t[n]=0;
-  dstr(bx+1,y,t,0); if(s[n]=='|'){ dchar(bx+17,y,127,0); dchar(bx+18,y,s[n+1],0); }
-  int f=front(); if(m==3&&f>=0&&wins[f].kind==WK_FOLDER&&wins[f].view==i) glyph8(bx,y,G_CHECK);
-  if(!item_ok(m,i)) dim(bx,y,20); }
+/* an item's text without its marks; *key = its command key or 0 */
+static void item_text(const char*s,char*t,char*key){ int n=0; if(*s=='('||*s=='-') s++;
+  while(s[n]&&s[n]!='|'&&n<23){ t[n]=s[n]; n++; } t[n]=0; *key=s[n]=='|'?s[n+1]:0; }
+#define MIH 16                                   /* menu item height */
+static void draw_item(int m,int i,int x0,int x1,int y){
+  char t[24],k; item_text(mi[m][i],t,&k); ptext(FS,x0+14,y+2,t,W,0);
+  if(k){ char c[3]={127,k,0}; ptext(FS,x1-32,y+2,c,W,0); }
+  int f=front(); if(m==3&&f>=0&&wins[f].kind==WK_FOLDER&&wins[f].view==i){ char c[2]={(char)128,0}; ptext(FS,x0+2,y+2,c,W,0); }
+  if(!item_ok(m,i)) dimr(x0+1,y,x1-1,y+MIH); }
+static void title_inv(int m){ inv(mtx[m]-7,1,mtx[m]+mtw[m]+7,19); }
 static void do_menu(int m){
-  int n=0; while(n<9&&mi[m][n])n++;
-  int bx=mbx[m], bw=21, h=n*14+4, y0=20, i;
+  int n=0,i,wd=0,hk=0; while(n<9&&mi[m][n])n++;
+  for(i=0;i<n;i++){ char t[24],k; item_text(mi[m][i],t,&k); int w=ptw(FS,t); if(w>wd)wd=w; if(k)hk=1; }
+  int x0=mtx[m]-7, x1=x0+wd+(hk?62:30), y0=20, h=n*MIH;
+  if(x1>W-4){ x0-=x1-(W-4); x1=W-4; }
   mhide(); tcursor(0);
-  inv(bx*8-4,1,(bx+mtw[m])*8+4,19);
-  save_rect(bx-1,y0,bw+2,h+3);
-  rect((bx-1)*8,y0,(bx+bw-1)*8,y0+h,P_WHITE); frame((bx-1)*8,y0-1,(bx+bw-1)*8,y0+h);
-  rect((bx-1)*8+2,y0+h,(bx+bw-1)*8+2,y0+h+2,P_BLACK);
-  for(i=0;i<n;i++){ int y=y0+5+i*14; if(mi[m][i][0]=='-') rect((bx-1)*8+1,y+3,(bx+bw-1)*8-1,y+4,P_GRAY); else draw_item(m,i,bx-1,y); }
+  title_inv(m);
+  save_rect(x0>>3,y0,((x1+1)>>3)-(x0>>3)+1,h+2);
+  rect(x0,y0,x1,y0+h,P_WHITE); frame(x0,y0-1,x1,y0+h);
+  rect(x1,y0+1,x1+1,y0+h+1,P_BLACK); rect(x0+1,y0+h,x1+1,y0+h+1,P_BLACK);   /* shadow */
+  for(i=0;i<n;i++){ int y=y0+i*MIH; if(mi[m][i][0]=='-') rect(x0+1,y+7,x1-1,y+8,P_GRAY); else draw_item(m,i,x0,x1,y); }
   mshow();
   int sel=-1; Event e;
   for(;;){
     hw_poll(); int x=MOUSEH,y=MOUSEV, ns=-1;
-    if(x>=(bx-1)*8&&x<(bx+bw-1)*8&&y>=y0+2&&y<y0+2+n*14){ ns=(y-y0-2)/14; if(!item_ok(m,ns)) ns=-1; }
+    if(x>=x0&&x<x1&&y>=y0&&y<y0+h){ ns=(y-y0)/MIH; if(!item_ok(m,ns)) ns=-1; }
     if(ns!=sel||x!=mx||y!=my){ mhide();
-      if(sel>=0) inv((bx-1)*8+1,y0+2+sel*14,(bx+bw-1)*8-1,y0+16+sel*14);
-      sel=ns; if(sel>=0) inv((bx-1)*8+1,y0+2+sel*14,(bx+bw-1)*8-1,y0+16+sel*14); mshow(); }
+      if(sel>=0) inv(x0+1,y0+sel*MIH,x1-1,y0+(sel+1)*MIH);
+      sel=ns; if(sel>=0) inv(x0+1,y0+sel*MIH,x1-1,y0+(sel+1)*MIH); mshow(); }
     if(get_event(&e)&&e.what==2) break;
     if(!button_down()) break;
   }
-  mhide(); restore_rect(); inv(bx*8-4,1,(bx+mtw[m])*8+4,19); mshow();
+  if(sel>=0){ int k; for(k=0;k<3;k++){ u32 t=TICKS+3; mhide(); inv(x0+1,y0+sel*MIH,x1-1,y0+(sel+1)*MIH); mshow(); while(TICKS<t) hw_poll(); } }  /* blink */
+  mhide(); restore_rect(); title_inv(m); mshow();
   if(sel>=0) menu_action(m,sel);
 }
 static int shortcut(char k){ int m,i; if(k>='a'&&k<='z') k-=32;
@@ -1183,7 +1221,7 @@ static void content_click(int i,int x,int y){
   if(w->kind==WK_PUZZLE){ int c=(x-(w->x0+8))/24, r=(y-(w->y0+24))/24; if(x>=w->x0+8&&c<4&&y>=w->y0+24&&r<4){ puzzle_move(w,r*4+c); redraw_all(); } return; }
   if(w->kind==WK_CTRL){ int k=(x-(w->x0+16))/44; if(x>=w->x0+16&&k<4&&y>=w->y0+42&&y<w->y0+66){ desk_pat=k; fsh->deskpat=k; fs_dirty=1; redraw_all(); } return; } }
 static void click(int x,int y){
-  if(y<20){ int m; for(m=NM-1;m>=0;m--) if(x>=mbx[m]*8-4){ if(x<(mbx[m]+mtw[m])*8+4) do_menu(m); return; } return; }
+  if(y<20){ int m; for(m=NM-1;m>=0;m--) if(x>=mtx[m]-7){ if(x<mtx[m]+mtw[m]+7) do_menu(m); return; } return; }
   int i=win_at(x,y);
   if(i<0){ int k=desk_hit(x,y);
     if(k!=dsel){ dsel=k; desk_refresh(); }
@@ -1234,7 +1272,7 @@ static void delay(int t){ u32 e=TICKS+t; while(TICKS<e) hw_poll(); }
 static void splash(void){
   rect(0,0,W,H,P_GRAY); corners();
   rect(160,140,352,188,P_WHITE); frame(160,140,352,188); frame(163,143,349,185);
-  dctr(154,"Welcome to Minux84"); dctr(168,"0.4.0-alpha"); delay(60);
+  pctr(FS,256,150,"Welcome to Minux84"); pctr(FSM,256,168,"version 0.4.0-alpha"); delay(60);
 }
 static char line[64];
 int main(void){
@@ -1250,6 +1288,7 @@ int main(void){
       fseek(f,host_aoff,0); if(fread(store,1,sizeof store,f)){} fseek(f,host_doff,0); if(fread(hostdata,1,sizeof hostdata,f)){} fclose(f); appstore=store; } }
   atexit(host_shot); if(getenv("M84MOUSE")){ hmh=atoi(getenv("M84MOUSE")); hmv=hmh/2; }
 #endif
+  menu_layout();
   setstep(0x4003); splash(); setstep(0x4004); fs_mount(); apps_init(); desk_pat=fsh->deskpat&3;
   setstep(0x4005); term_win=win_open(WK_TERM,24,32,415,261,"Terminal"); redraw_all(); setstep(0x4006);
   kputs("Minux84 0.4.0-alpha  tty1\nWelcome! Type 'help' for a list of commands.\n\n");
