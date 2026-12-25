@@ -46,13 +46,16 @@ static void menu_marks(void){
 static int cy_, sy_, cp_, sp_;
 static void camera(void){ cy_=icos(yaw); sy_=isin(yaw); cp_=icos(pitch); sp_=isin(pitch); }
 static void project(int x,int y,int z,short*X,short*Y,short*U,short*D,short*R){
-  long x1=((long)x*cy_-(long)y*sy_)>>14, y1=((long)x*sy_+(long)y*cy_)>>14;
-  long up=((long)z*cp_+y1*sp_)>>14, d=(y1*cp_-(long)z*sp_)>>14;
+  /* 16 x 16 -> 32-bit products: one MULS each on the 68000 */
+  #define M(a,b) ((long)(short)(a)*(short)(b))
+  long x1=(M(x,cy_)-M(y,sy_))>>14, y1=(M(x,sy_)+M(y,cy_))>>14;
+  long up=(M(z,cp_)+M(y1,sp_))>>14, d=(M(y1,cp_)-M(z,sp_))>>14;
   *R=x1; *U=up; *D=d; *X=(VX0+VX1)/2+((x1*zoom)>>8); *Y=(VY0+VY1)/2+60-((up*zoom)>>8); }
 
 /* ---- pixels (clipped to the view) ---- */
 static int bold;
-static void plot(int x,int y){ if(x<=VX0||x>=VX1-1||y<=VY0||y>=VY1-1) return; scr[y*64+(x>>3)]|=0x80>>(x&7); }
+static int xorm;                  /* XOR: drawing the same lines again takes them away */
+static void plot(int x,int y){ if(x<=VX0||x>=VX1-1||y<=VY0||y>=VY1-1) return; if(xorm) scr[y*64+(x>>3)]^=0x80>>(x&7); else scr[y*64+(x>>3)]|=0x80>>(x&7); }
 static void line(int x0,int y0,int x1,int y1,int dotted){
   int dx=x1>x0?x1-x0:x0-x1, dy=y1>y0?y0-y1:y1-y0, sx=x0<x1?1:-1, sy=y0<y1?1:-1, e=dx+dy, n=0;
   if(dx>3000||-dy>3000) return;
@@ -68,8 +71,8 @@ static int nv, nf, nfi;
 /* a corner, given relative to the solid's base point, turned as the solid is */
 static int px_,py_,pz_,rsc,rss,rtc,rts;
 static void vert(int lx,int ly,int lz){
-  long ty=((long)ly*rtc-(long)lz*rts)>>14, tz=((long)ly*rts+(long)lz*rtc)>>14;
-  long x=((long)lx*rsc-ty*rss)>>14, y=((long)lx*rss+ty*rsc)>>14;
+  long ty=(M(ly,rtc)-M(lz,rts))>>14, tz=(M(ly,rts)+M(lz,rtc))>>14;
+  long x=(M(lx,rsc)-M(ty,rss))>>14, y=(M(lx,rss)+M(ty,rsc))>>14;
   project(px_+(int)x,py_+(int)y,pz_+(int)tz,&X[nv],&Y[nv],&U[nv],&D[nv],&R[nv]); nv++; }
 static void face(int n,const short*ix,unsigned soft){ int i; fo[nf]=nfi; fn[nf]=n; fs[nf]=soft; for(i=0;i<n;i++) fi[nfi++]=ix[i]; nf++; }
 static void face4(int a,int b,int c,int d,unsigned soft){ short t[4]; t[0]=a; t[1]=b; t[2]=c; t[3]=d; face(4,t,soft); }
@@ -85,7 +88,7 @@ static void build(const struct obj*o){
     for(i=0;i<NS;i++) vert((int)(((long)r*icos(i*256/NS))>>14),(int)(((long)r*isin(i*256/NS))>>14),0);
     if(o->k==CYL) for(i=0;i<NS;i++) vert((int)(((long)r*icos(i*256/NS))>>14),(int)(((long)r*isin(i*256/NS))>>14),h);
     else vert(0,0,h);
-    for(i=0;i<NS;i++){ j=(i+1)%NS;
+    for(i=0;i<NS;i++){ j=i+1<NS?i+1:0;
       if(o->k==CYL) face4(i,j,NS+j,NS+i,0xA); else face3(i,j,NS,0x6); }
     for(i=0;i<NS;i++) cap[i]=NS-1-i; face(NS,cap,0);
     if(o->k==CYL){ for(i=0;i<NS;i++) cap[i]=NS+i; face(NS,cap,0); }
@@ -93,22 +96,22 @@ static void build(const struct obj*o){
   if(o->k==SPH){ int r=o->a, la, lo; const int NL=6, NO=12;
     vert(0,0,0);
     for(la=1;la<NL;la++){ int a=la*128/NL-64, rr=(int)(((long)r*icos(a))>>14), zz=r+(int)(((long)r*isin(a))>>14);
-      for(lo=0;lo<NO;lo++) vert((int)(((long)rr*icos(lo*256/NO))>>14),(int)(((long)rr*isin(lo*256/NO))>>14),zz); }
+      for(lo=0;lo<NO;lo++) vert((int)(((long)rr*icos(lo*64/3))>>14),(int)(((long)rr*isin(lo*64/3))>>14),zz); }
     vert(0,0,2*r);
     int top=nv-1;
-    for(lo=0;lo<NO;lo++){ j=(lo+1)%NO; face3(0,1+j,1+lo,7); face3(top,1+(NL-2)*NO+lo,1+(NL-2)*NO+j,7); }
-    for(la=0;la<NL-2;la++) for(lo=0;lo<NO;lo++){ j=(lo+1)%NO; int b=1+la*NO, t=b+NO; face4(b+lo,b+j,t+j,t+lo,15); } } }
+    for(lo=0;lo<NO;lo++){ j=lo+1<NO?lo+1:0; face3(0,1+j,1+lo,7); face3(top,1+(NL-2)*NO+lo,1+(NL-2)*NO+j,7); }
+    for(la=0;la<NL-2;la++) for(lo=0;lo<NO;lo++){ j=lo+1<NO?lo+1:0; int b=1+la*NO, t=b+NO; face4(b+lo,b+j,t+j,t+lo,15); } } }
 /* a face is in front when its corners go round counter-clockwise on the screen */
 static void facing(void){ int f,i; for(f=0;f<nf;f++){ long a=0; const short*ix=fi+fo[f];
-    for(i=0;i<fn[f];i++){ int p=ix[i], q=ix[(i+1)%fn[f]]; a+=(long)X[p]*Y[q]-(long)X[q]*Y[p]; } front[f]=a<0; } }
-static int edge_back(int p,int q){ int f,i; for(f=0;f<nf;f++){ const short*ix=fi+fo[f]; for(i=0;i<fn[f];i++) if(ix[i]==q&&ix[(i+1)%fn[f]]==p) return !front[f]; } return 1; }
+    for(i=0;i<fn[f];i++){ int p=ix[i], q=ix[i+1<fn[f]?i+1:0]; a+=(long)X[p]*Y[q]-(long)X[q]*Y[p]; } front[f]=a<0; } }
+static int edge_back(int p,int q){ int f,i; for(f=0;f<nf;f++){ const short*ix=fi+fo[f]; for(i=0;i<fn[f];i++) if(ix[i]==q&&ix[i+1<fn[f]?i+1:0]==p) return !front[f]; } return 1; }
 /* paint a face white (so that what is behind it disappears): each edge
    walks its rows with one division, keeping the left and right ends */
 static short xl[VY1-VY0], xr[VY1-VY0]; static int xinit;
 static void whiten(int f){
   const short*ix=fi+fo[f]; int n=fn[f], i, y, y0=VY1, y1=VY0;
   if(!xinit){ for(i=0;i<VY1-VY0;i++){ xl[i]=32767; xr[i]=-32767; } xinit=1; }
-  for(i=0;i<n;i++){ int a=ix[i], b=ix[(i+1)%n], ya=Y[a], yb=Y[b];
+  for(i=0;i<n;i++){ int a=ix[i], b=ix[i+1<n?i+1:0], ya=Y[a], yb=Y[b];
     if(ya>yb){ int t=a; a=b; b=t; t=ya; ya=yb; yb=t; }
     int s0=ya<VY0+1?VY0+1:ya, e=yb>VY1-2?VY1-2:yb; if(s0>e) continue;
     long st=ya==yb?0:((long)(X[b]-X[a])<<16)/(yb-ya), fx=(long)X[a]<<16;
@@ -125,7 +128,7 @@ static void draw_solid(int i){
   if(hidden) for(f=0;f<nf;f++) if(front[f]) whiten(f);
   for(f=0;f<nf;f++) if(front[f]||!hidden){
     const short*ix=fi+fo[f];
-    for(k=0;k<fn[f];k++){ int p=ix[k], q=ix[(k+1)%fn[f]];
+    for(k=0;k<fn[f];k++){ int p=ix[k], q=ix[k+1<fn[f]?k+1:0];
       if(!hidden||!(fs[f]>>k&1)||edge_back(p,q)) line(X[p],Y[p],X[q],Y[q],0); } }
   bold=0; }
 static long depth_of(int i){ const struct obj*o=&ob[i]; short x,y,u,d,r; int cx=o->x, cy=o->y;
@@ -159,6 +162,10 @@ static void view(int quick){
   sort_far_first();
   (void)quick; for(i=0;i<no;i++) draw_solid(order[i]);
   axes(); status(); }
+/* A long menu may not fit in the room this app leaves: what it covered
+   comes back white. Repaint the band above the view, its frame and the view. */
+static void after_menu(void){ scr=os->screen(); os->fill(0,20,512,VY0,M84_LTGRAY); os->fill(0,20,VX0,342,M84_LTGRAY);
+  os->frame(VX0,VY0,VX1,VY1); os->fill(VX1,VY0+2,VX1+2,VY1,M84_BLACK); menu_marks(); os->menubar(titles,items); view(0); }
 static void screen_all(void){
   scr=os->screen(); os->fill(0,20,512,342,M84_LTGRAY); menu_marks(); os->menubar(titles,items);
   os->fill(VX0,VY0,VX1,VY1,M84_WHITE); os->frame(VX0,VY0,VX1,VY1); os->fill(VX0+2,VY1,VX1+2,VY1+2,M84_BLACK); os->fill(VX1,VY0+2,VX1+2,VY1,M84_BLACK);
@@ -166,7 +173,7 @@ static void screen_all(void){
 
 /* ---- picking and editing ---- */
 static int inside(int f,int x,int y){ const short*ix=fi+fo[f]; int n=fn[f],i;
-  for(i=0;i<n;i++){ int p=ix[i], q=ix[(i+1)%n]; if((long)(X[q]-X[p])*(y-Y[p])-(long)(Y[q]-Y[p])*(x-X[p])>0) return 0; } return 1; }
+  for(i=0;i<n;i++){ int p=ix[i], q=ix[i+1<n?i+1:0]; if((long)(X[q]-X[p])*(y-Y[p])-(long)(Y[q]-Y[p])*(x-X[p])>0) return 0; } return 1; }
 static int pick(int x,int y){ int i,f; camera(); sort_far_first();
   for(i=no-1;i>=0;i--){ build(&ob[order[i]]); facing(); for(f=0;f<nf;f++) if(front[f]&&inside(f,x,y)) return order[i]; } return -1; }
 static void save_undo(void){ int i; for(i=0;i<no;i++) uob[i]=ob[i]; uno=no; can_undo=1; dirty=1; }
@@ -193,18 +200,28 @@ static void edit_shape(void){
     else if(o->k==SPH) o->c=2*v[3];
     else { o->c=v[4]; o->spin=units(v[5]); o->b=units(v[6]); } }
   screen_all(); }
+/* While dragging, only a quick outline moves (every edge once, in XOR, so
+   that drawing it again takes it away); the full drawing comes when the
+   button goes up, as in the CAD programs of the time. */
+static void ghost(int i){ int f,k; build(&ob[i]);
+  for(f=0;f<nf;f++){ const short*ix=fi+fo[f]; for(k=0;k<fn[f];k++){ int p=ix[k], q=ix[k+1<fn[f]?k+1:0]; if(p<q) line(X[p],Y[p],X[q],Y[q],0); } } }
+static void preview(void){ int i; scr=os->screen(); camera(); xorm=1; if(sel>=0) ghost(sel); else for(i=0;i<no;i++) ghost(i); xorm=0; }
 static void drag(int x,int y){
-  int mx,my,hit=pick(x,y);
+  int mx,my,lx=x,ly=y,hit=pick(x,y);
   if(hit!=sel){ sel=hit; menu_marks(); os->menubar(titles,items); view(0); }
   int moved=0, y0=yaw, p0=pitch; struct obj start=ob[sel>=0?sel:0];
   for(;;){ os->mouse(&mx,&my); if(!os->button()) break;
+    if(mx==lx&&my==ly) continue;                       /* nothing to do while the mouse rests */
     int dx=mx-x, dy=my-y; if(!moved&&dx*dx+dy*dy<9) continue;
-    if(!moved&&sel>=0) save_undo(); moved=1;
+    if(!moved){ if(sel>=0) save_undo(); else { scr=os->screen(); os->fill(VX0+1,VY0+1,VX1-1,VY1-1,M84_WHITE); } }
+    else preview();                                    /* take the last outline away */
+    moved=1; lx=mx; ly=my;
     if(sel<0){ yaw=y0-dx/2; pitch=p0+dy/2; if(pitch>64) pitch=64; if(pitch<-64) pitch=-64; }
     else { long wx_=((long)dx<<8)/zoom, wy_=((long)-dy<<8)/zoom; struct obj*o=&ob[sel]; camera();
       o->x=start.x+snap10((int)((wx_*cy_)>>14));     /* screen right is (cos, -sin) on the ground */ o->y=start.y+snap10((int)((-wx_*sy_)>>14));
-      if(pitch<32) o->z=start.z+snap10((int)wy_); else { o->x+=snap10((int)((wy_*sy_)>>14)); o->y+=snap10((int)((wy_*cy_)>>14)); o->z=start.z; } }
-    view(1); unsigned long t=os->ticks()+2; while(os->ticks()<t&&os->button()); }
+      if(pitch<32) o->z=start.z+snap10((int)wy_); else { o->x+=snap10((int)((wy_*sy_)>>14)); o->y+=snap10((int)((wy_*cy_)>>14)); o->z=start.z; }
+      status(); }
+    preview(); }
   if(moved) view(0); }
 
 /* ---- files ---- */
@@ -267,7 +284,7 @@ int main(const m84_api *api,int argc,char**argv){
     if(!os->button()) continue;
     if(y<20){ menu_marks(); os->menubar(titles,items); int r=os->menuselect(x,y);
       if(r>=0&&!command(r>>8,r&255)) break;
-      screen_all(); continue; }           /* a long menu may not fit in the room this app leaves: redraw */
+      after_menu(); continue; }
     if(x>VX0&&x<VX1-1&&y>VY0&&y<VY1-1){ drag(x,y); continue; }
     while(os->button()) os->mouse(&x,&y);
   }

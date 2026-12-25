@@ -140,7 +140,7 @@ static void drag(int x,int y){
   if(tool==0){ sel=hit(x,y); drawing(); if(sel<0){ while(os->button()) os->mouse(&mx,&my); return; } }
   for(;;){
     os->mouse(&mx,&my); if(!os->button()) break;
-    if(tool==6){ if(mx!=x||my!=y){ ox-=(mx-x)>>z; oy-=(my-y)>>z; if(ox<0)ox=0; if(oy<0)oy=0; x=mx; y=my; drawing(); } continue; }
+    if(tool==6) continue;                       /* the view moves once, when the button goes up */
     nx=snapv(wx(mx)); ny=snapv(wy(my));
     if(nx==ex&&ny==ey&&k) continue;
     ex=nx; ey=ny; k=1; info[0]=0;
@@ -158,6 +158,7 @@ static void drag(int x,int y){
       if(!pass){ unsigned long t=os->ticks()+1; while(os->ticks()<t&&os->button()); scr=os->screen(); } }
     xorm=0; }
   if(tool<5){ ex=snapv(wx(mx)); ey=snapv(wy(my)); }           /* where the button went up */
+  if(tool==6){ ox-=(mx-x)>>z; oy-=(my-y)>>z; if(ox<0)ox=0; if(oy<0)oy=0; drawing(); status(mx,my,0); return; }
   int dx=ex-sxw, dy=ey-syw;
   if(tool==0){ if(dx||dy){ save_undo(); struct obj*o=&ob[sel]; o->a+=dx; o->b+=dy; if(o->k!=K_CIRC){ o->c+=dx; o->d+=dy; } } }
   else if(tool>=1&&tool<=4&&(dx||dy)){ save_undo();
