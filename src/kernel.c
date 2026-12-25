@@ -1,4 +1,4 @@
-/* Minux84 0.4.0-alpha - a tiny Unix-like desktop OS for the 1984 Macintosh
+/* Minux84 0.4.1-alpha - a tiny Unix-like desktop OS for the 1984 Macintosh
  * (MC68000, 128K RAM, 400K floppy). Bare metal: the boot loader uses the ROM
  * floppy driver to load the kernel and the user's files, then the kernel
  * takes the machine over and drives the VIA, SCC and screen itself. It hands
@@ -603,7 +603,7 @@ static int next_event(Event*e){
 
 /* ---------------- shell ---------------- */
 static const char *bootmsg[]={
-  "Minux84 version 0.4.0-alpha (m68k-gcc) #1",
+  "Minux84 version 0.4.1-alpha (m68k-gcc) #1",
   "CPU: Motorola MC68000 @ 7.83 MHz, no MMU",
   "Machine: Apple Macintosh (128K/512K/Plus)",
   "Console: 512x342 1bpp framebuffer",
@@ -639,7 +639,7 @@ static void do_ls(int lng,const char*p){
 static void rm_rec(int n){int i;for(i=1;i<NN;i++)if(fs[i].used&&fs[i].parent==n)rm_rec(i);fs_free(n);}
 static void neofetch(void){
   static const char *logo[]={"  _______  "," | _____ | "," ||>_   || "," ||     || "," ||_____|| "," |   ==  | "," |_______| ","  |_____|  "};
-  static const char *k[]={"user@minux84","------------","OS: Minux84 0.4.0-alpha","Host: Macintosh 128K/512K","CPU: MC68000 7.83 MHz","Display: 512x342 1-bit","Shell: ksh84 + BASIC",0};
+  static const char *k[]={"user@minux84","------------","OS: Minux84 0.4.1-alpha","Host: Macintosh 128K/512K","CPU: MC68000 7.83 MHz","Display: 512x342 1-bit","Shell: ksh84 + BASIC",0};
   int i; for(i=0;i<8;i++){ kputs(logo[i]); kputc(' '); if(k[i])kputs(k[i]); else { kputs("Memory: "); kputn(MEMTOP/1024); kputs("K"); } kputc('\n'); }
 }
 static int save_before_leaving(void);
@@ -705,7 +705,7 @@ static void exec(char*line){
     else { if(isdir(s)){err("cp",av[1],"Is a directory");return;} int n2=fs_new(d,nm,K_FILE); if(n2<0){err("cp",0,"No space left on device");return;}
       if(!fs_ins(n2,0,fdata(s),fs[s].size)){ fs_free(n2); err("cp",0,"Disk full"); } } }
   else if(!scmp(c,"clear")) { if(outfile<0) tclear(); }
-  else if(!scmp(c,"uname")){ kputs(ac>1&&!scmp(av[1],"-a")?"Minux84 minux84 0.4.0-alpha #1 m68000 Macintosh\n":"Minux84\n"); }
+  else if(!scmp(c,"uname")){ kputs(ac>1&&!scmp(av[1],"-a")?"Minux84 minux84 0.4.1-alpha #1 m68000 Macintosh\n":"Minux84\n"); }
   else if(!scmp(c,"whoami")) kputs("user\n");
   else if(!scmp(c,"hostname")) kputs("minux84\n");
   else if(!scmp(c,"date")) date_print();
@@ -1057,7 +1057,7 @@ static void about(void){
   mhide(); tcursor(0);
   int x0=128,y=92,x1=384; box(x0,y,x1,y+124);
   draw_logo32(x0/8+2,y+14,1);
-  ptext(FS,x0+64,y+16,"Minux84",W,0); ptext(FSM,x0+64+ptw(FS,"Minux84 "),y+18,"version 0.4.0-alpha",W,0);
+  ptext(FS,x0+64,y+16,"Minux84",W,0); ptext(FSM,x0+64+ptw(FS,"Minux84 "),y+18,"version 0.4.1-alpha",W,0);
   ptext(FSM,x0+64,y+34,"A little Unix for the 1984 Macintosh:",W,0);
   ptext(FSM,x0+64,y+46,"128K of memory, a 400K disk.",W,0);
   ptext(FSM,x0+16,y+64,"Your files are kept on the disk; choose",W,0);
@@ -1415,7 +1415,7 @@ static void delay(int t){ u32 e=TICKS+t; while(TICKS<e) hw_poll(); }
 static void splash(void){
   rect(0,0,W,H,P_GRAY); corners();
   rect(160,140,352,188,P_WHITE); frame(160,140,352,188); frame(163,143,349,185);
-  pctr(FS,256,150,"Welcome to Minux84"); pctr(FSM,256,168,"version 0.4.0-alpha"); delay(60);
+  pctr(FS,256,150,"Welcome to Minux84"); pctr(FSM,256,168,"version 0.4.1-alpha"); delay(60);
 }
 static char line[64];
 int main(void){
@@ -1434,6 +1434,6 @@ int main(void){
   finder_menus();
   setstep(0x4003); splash(); setstep(0x4004); fs_mount(); apps_init(); desk_pat=fsh->deskpat&3;
   setstep(0x4005); term_win=win_open(WK_TERM,24,32,415,261,"Terminal"); redraw_all(); setstep(0x4006);
-  kputs("Minux84 0.4.0-alpha  tty1\nWelcome! Type 'help' for a list of commands.\n\n");
+  kputs("Minux84 0.4.1-alpha  tty1\nWelcome! Type 'help' for a list of commands.\n\n");
   for(;;){ prompt(); readline(line,64); exec(line); }
 }

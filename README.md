@@ -5,11 +5,11 @@ A small Unix-like desktop operating system for the original 1984 Macintosh
 
 ![Minux84 desktop](docs/img/desk.png)
 
-**Version 0.4.0-alpha**. Download from the [`dist/`](dist) folder:
+**Version 0.4.1-alpha**. Download from the [`dist/`](dist) folder:
 
-* [`minux84-0.4.0-alpha.dsk`](dist/minux84-0.4.0-alpha.dsk): raw 400K floppy image (emulators)
-* [`minux84-0.4.0-alpha.image`](dist/minux84-0.4.0-alpha.image): DiskCopy 4.2 image (writing real floppies)
-* [`minux84-sdk-0.4.0-alpha.zip`](dist/minux84-sdk-0.4.0-alpha.zip): SDK for writing your own apps
+* [`minux84-0.4.1-alpha.dsk`](dist/minux84-0.4.1-alpha.dsk): raw 400K floppy image (emulators)
+* [`minux84-0.4.1-alpha.image`](dist/minux84-0.4.1-alpha.image): DiskCopy 4.2 image (writing real floppies)
+* [`minux84-sdk-0.4.1-alpha.zip`](dist/minux84-sdk-0.4.1-alpha.zip): SDK for writing your own apps
 * [`SHA256SUMS`](dist/SHA256SUMS)
 
 ## About the name
@@ -87,9 +87,9 @@ shell and BASIC in your terminal.
 
 ## Run
 
-* **Emulator:** open `minux84-0.4.0-alpha.dsk` in a 68000 Macintosh emulator
+* **Emulator:** open `minux84-0.4.1-alpha.dsk` in a 68000 Macintosh emulator
   such as Mini vMac. You need your own Macintosh ROM file.
-* **Real Macintosh:** write `minux84-0.4.0-alpha.image` to a 400K floppy with
+* **Real Macintosh:** write `minux84-0.4.1-alpha.image` to a 400K floppy with
   a flux tool (Greaseweazle, FluxEngine) and start the Mac with it inserted.
 
 ## The web
@@ -218,6 +218,11 @@ History:
   instead of 56K); SDK API version 2. Not yet tried on a real Mac: the saving
   path depends on how the ROM's floppy driver behaves, which the emulator only
   models.
+* **0.4.1**: CAD, CAD 3D and Web (a text browser through a helper on another
+  computer, over the modem port); BASIC 0.3 with decimals, colons, `CHR$`,
+  `INT` and a fractional `RND(1)`, so the Commodore 64's one-line maze runs.
+  0.4.0 was confirmed to start, and to load programs from the floppy, on
+  Infinite Mac (Mac 128K, Snow emulator).
 
 If it still crashes, Minux84 shows its own crash screen in place of a Sad Mac:
 
