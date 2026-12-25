@@ -5,11 +5,11 @@
  * Following the Mac convention, everything goes just below BufPtr (the top
  * of memory the ROM has not reserved), above the ROM's system heap:
  *
- *   [stack][app section][loader 1K][kernel + relocs + bss][16K app area][512] BufPtr
+ *   [stack][data area][app section][loader 1K][kernel + relocs + bss][16K app area][512] BufPtr
  *
- * The app section (app directory + apps) is read too, so after start-up the
- * kernel never needs the ROM again: it masks interrupts and drives the
- * hardware itself.
+ * The app section (app directory + apps) and the data area that holds the
+ * user's files are read too. After start-up the kernel masks interrupts and
+ * drives the hardware itself; it wakes the ROM again only to save files.
  *
  * The 512 bytes below BufPtr are left alone: the ROM stack frame that called us.
  *
@@ -52,6 +52,10 @@ bb:     .ascii  "LK"                    /* bbID                               */
         .long   0x00008000              /* bb256KSHeap                        */
         .long   0x00020000              /* bbSysHeapSize       (ends 0x8A)    */
 entry:
+        clr.w   0x144                   /* SysEvtMask = 0: the ROM's interrupt
+                                           handlers post no events (there is
+                                           no event queue: we replaced the
+                                           code that would make one)          */
         movea.l 0x10C,%a2               /* BufPtr: top of free memory         */
         move.l  %a2,%d7
         andi.w  #0xFF00,%d7
@@ -77,13 +81,15 @@ entry:
         dbra    %d0,4b
 3:      movea.l %a3,%a4
         suba.l  alen(%pc),%a4           /* app section goes below the loader  */
-        movea.l %a4,%sp                 /* stack grows down from there        */
+        movea.l %a4,%a5
+        suba.l  dlen(%pc),%a5           /* the files' data area below that    */
+        movea.l %a5,%sp                 /* stack grows down from there        */
         jmp     stage2-bb(%a3)
 stage2:
         lea     kbase(%pc),%a0
         move.l  %a2,(%a0)
         move.l  0x10C,4(%a0)            /* remember the original BufPtr       */
-        move.l  %a4,0x10C               /* BufPtr: reserve everything above   */
+        move.l  %a5,0x10C               /* BufPtr: reserve everything above   */
         lea     vec(%pc),%a0            /* crash handlers for vectors 2-8, 11 */
         lea     8,%a1
         moveq   #6,%d0
@@ -96,36 +102,44 @@ stage2:
         movea.l 0x2A6,%a0               /* SysZone; bkLim = end of sys heap   */
         move.l  (%a0),%d0
         addi.l  #0x0C00,%d0             /* keep 3K of stack above it          */
-        cmp.l   %a4,%d0
+        cmp.l   %a5,%d0
         bls.s   memok
         moveq   #0x0E,%d0               /* stage E: not enough memory         */
         bsr     setstage
         bra     panicx
 memok:  movea.l %a2,%a1                 /* kernel blob -> base                */
         move.l  krel(%pc),%d0
-        lsl.l   #2,%d0
+        add.l   %d0,%d0                 /* 2 bytes per relocation             */
         add.l   klen(%pc),%d0
         move.l  koff(%pc),%d1
         bsr.s   rd
         movea.l %a4,%a1                 /* app section -> below the loader    */
         move.l  alen(%pc),%d0
-        beq.s   ok
+        beq.s   1f
         move.l  aoff(%pc),%d1
         bsr.s   rd
+1:      movea.l %a5,%a1                 /* files' data area -> below that     */
+        move.l  dlen(%pc),%d0
+        beq.s   ok
+        move.l  doff(%pc),%d1
+        bsr.s   rd
 ok:     moveq   #3,%d0                  /* stage 3: relocating                */
-        bsr.s   setstage
+        bsr.w   setstage
         movea.l %a2,%a0
         adda.l  klen(%pc),%a0           /* reloc table follows the image      */
         move.l  krel(%pc),%d2
         move.l  %a2,%d3
         bra.s   7f
-6:      move.l  (%a0)+,%d1
+6:      moveq   #0,%d1
+        move.w  (%a0)+,%d1              /* offset / 2                         */
+        add.l   %d1,%d1
         add.l   %d3,0(%a2,%d1.l)
 7:      subq.l  #1,%d2
         bpl.s   6b
         moveq   #4,%d0                  /* stage 4: kernel running            */
         bsr.s   setstage
         move.l  %a4,%d6                 /* d6 = app section, d7 = app area    */
+        move.l  %a5,%d5                 /* d5 = files' data area              */
         jmp     (%a2)
 
 /* _Read d0 bytes (rounded up to 512) at disk offset d1 into a1, 4 tries */
@@ -249,6 +263,8 @@ krel:   .ascii  "KREL"                  /* number of relocations              */
 kmem:   .ascii  "KMEM"                  /* memory needed (image+bss, rounded) */
 aoff:   .ascii  "AOFF"                  /* disk offset of the app section     */
 alen:   .ascii  "ALEN"                  /* its length (multiple of 512)       */
+doff:   .ascii  "DOFF"                  /* disk offset of the files' data area */
+dlen:   .ascii  "DLEN"                  /* its length (multiple of 512)       */
 pb:     .space  50                      /* IOParam block                      */
 hexg:
 #include "hexfont.inc"

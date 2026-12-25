@@ -2,10 +2,11 @@
 """Turn a static m68k ELF linked at address 0 with -Wl,-q into a Minux84
 relocatable blob:
 
-    image | reloc offsets (u32 BE each) | nrel | imglen | memsize   (u32 BE)
+    image | reloc entries (u16 BE each, padded to 4 bytes) | nrel | imglen | memsize   (u32 BE)
 
-The loader copies the blob to any address `base`, adds `base` to the 32-bit
-word at every reloc offset, and jumps to base+0. memsize includes .bss.
+Each reloc entry is an offset into the image divided by 2 (so images are at
+most 128K). The loader copies the blob to any address `base`, adds `base` to
+the 32-bit word at every offset, and jumps to base+0. memsize includes .bss.
 usage: reloc.py in.elf out.m84"""
 import struct, sys
 
@@ -44,7 +45,9 @@ def convert(path):
             assert off % 2 == 0 and off + 4 <= imglen, "bad reloc offset 0x%x" % off
             relocs.append(off)
     relocs = sorted(set(relocs))
-    blob = bytes(img) + b"".join(struct.pack(">I", r) for r in relocs)
+    assert imglen <= 0x20000, "image larger than 128K"
+    table = b"".join(struct.pack(">H", r // 2) for r in relocs)
+    blob = bytes(img) + table + bytes(-len(table) % 4)
     blob += struct.pack(">III", len(relocs), imglen, memsize)
     return blob, imglen, len(relocs), memsize
 

@@ -11,7 +11,10 @@ the kernel straight from the payload's disk offset.
   block 0-1   boot blocks          block 2-3  MFS volume info + block map
   block 4-15  MFS file directory   block 16+  allocation blocks (1K each)
   payload (at 0x2000): kernel blob | pad to 64K | app section (0x12000):
-  app directory (offsets relative to it) | apps. The boot loader reads both."""
+  app directory (offsets relative to it) | apps | the files' data area.
+  The boot loader reads the kernel, the app directory and the data area; the
+  kernel reads an app when it is run, and writes the data area back when the
+  user saves (both through the ROM's floppy driver)."""
 import os, struct, sys, time
 
 DISK = 409600
@@ -55,9 +58,18 @@ def main():
         b += bytes(-len(b) % 512)
         data += b; pos += len(b)
     pay += d + data
-    alen = 512 + len(data)
+    alen = 512                                  # the loader reads the directory only
+    # the files' data area: as big as the kernel asks (base+12), empty at first
+    # (the kernel finds no valid header and makes the default files)
+    dsize, = struct.unpack(">I", bytes(k[12:16]))
+    assert dsize % 512 == 0 and 0 < dsize <= 0x8000, "bad data area size"
+    doff = APPDIR + 512 + len(data)
+    k[8:12] = struct.pack(">I", doff)          # tell the kernel where things are
+    k[16:20] = struct.pack(">I", APPDIR)
+    pay[:len(k)] = k
+    pay += bytes(dsize)
     for tag, v in ((b"KOFF", PAYLOAD), (b"KLEN", klen), (b"KREL", krel), (b"KMEM", kmem),
-                   (b"AOFF", APPDIR), (b"ALEN", alen)):
+                   (b"AOFF", APPDIR), (b"ALEN", alen), (b"DOFF", doff), (b"DLEN", dsize)):
         patch(bb, tag, v)
     nblk = (len(pay) + AL_SIZE - 1) // AL_SIZE
     assert nblk <= AL_BLOCKS, "floppy full"
