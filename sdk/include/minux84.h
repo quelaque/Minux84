@@ -87,6 +87,15 @@ struct m84_api {
     int  (*fappend)(const char *path, const char *buf, int len);
     int  (*shell)(const char *command);   /* run a shell command (not an app)*/
     void (*busy)(int on);                 /* the hourglass pointer          */
+    void (*menubar)(const char *const *titles, const char *const *const *items);
+                                          /* the app's own menus: titles and
+                                             each item list end with 0; an
+                                             item "(Cut|X" is disabled with
+                                             Command-X, "!Grid" checked, "-"
+                                             a line. Drawn at once.         */
+    int  (*menuselect)(int x, int y);     /* a click at x,y in the menu bar:
+                                             pulls the menu down; returns
+                                             menu*256 + item, or -1         */
 };
 typedef struct m84_api m84_api;
 

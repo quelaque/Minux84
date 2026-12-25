@@ -311,6 +311,9 @@ static int ptext(const struct pfont*f,int x,int y,const char*s,int xmax,int whit
     x+=w; }
   return x; }
 static void pctr(const struct pfont*f,int cx,int y,const char*s){ ptext(f,cx-ptw(f,s)/2,y,s,W,0); }
+/* one character (a static buffer: GCC may fill a local char array with a
+   word store at an odd address, which the 68000 cannot do) */
+static int pchar(const struct pfont*f,int x,int y,char ch){ static char b[2]; b[0]=ch; return ptext(f,x,y,b,W,0); }
 
 /* mouse pointer with save-under */
 static const u16 adata[16]={0x0000,0x4000,0x6000,0x7000,0x7800,0x7C00,0x7E00,0x7F00,0x7F80,0x7C00,0x6C00,0x4600,0x0600,0x0300,0x0300,0x0000};
@@ -523,14 +526,18 @@ static int  a_fread_at(const char*p,long off,char*b,int m){ int f=resolve(p); if
 static int  a_fappend(const char*p,const char*b,int n){ int f=fs_create(p); if(f<0)return -1; return fs_ins(f,fs[f].size,b,n)?n:-1; }
 static int  a_shell(const char*cmd){ char l[64]; scpy(l,cmd,64); exec(l); return 0; }
 static void a_busy(int on){ wait_cursor(on); }
+static void a_menubar(const char*const*titles,const char*const*const*items);
+static int a_menuselect(int x,int y);
 const struct m84_api m84_api_table = { M84_MAGIC, M84_API_VERSION, 0,
   a_putc,a_puts,a_putn,a_getline,a_getkey,a_pollkey,a_clear,
   a_fill,a_invert,a_frame,a_text,a_ticks,a_mouse,a_button,a_fread,a_fwrite,
   sysbeep,a_screen,a_redraw,a_random,
-  a_pollkey2,bbreak,a_text2,a_textwidth,a_alert,ask_box,save_data,a_fread_at,a_fappend,a_shell,a_busy };
+  a_pollkey2,bbreak,a_text2,a_textwidth,a_alert,ask_box,save_data,a_fread_at,a_fappend,a_shell,a_busy,
+  a_menubar,a_menuselect };
 
 static int ac; static char *av[10];
 static int app_running; static u32 app_mem;
+static void finder_menus(void);
 static int run_app(const char*name){
   int i; char nm[16];
   for(i=0;i<napps;i++){ memcpy(nm,app_ent(i),15); nm[15]=0; if(!sicmp(nm,name)) break; }
@@ -550,7 +557,7 @@ static int run_app(const char*name){
   for(k=0;k<nrel;k++){ const u8*e=base+img+2*k; u32 o=((u32)e[0]<<9)|((u32)e[1]<<1); *(u32*)(base+o)+=(u32)base; }
   term_home(); mhide(); tcursor(0);
   typedef int (*entry_t)(const struct m84_api*,int,char**);
-  app_mem=mem; app_running=1; ((entry_t)base)(&m84_api_table,ac,av); app_running=0;
+  app_mem=mem; app_running=1; ((entry_t)base)(&m84_api_table,ac,av); app_running=0; finder_menus();
   redraw_all();
 #endif
   return 1;
@@ -764,7 +771,7 @@ static int win_at(int x,int y){ int k; for(k=nwz-1;k>=0;k--){ struct win*p=&wins
 static int fold_items(int node,int*out){ int i,n=0; for(i=1;i<NN;i++) if(fs[i].used&&fs[i].parent==node&&fs[i].name[0]!='.') out[n++]=i; return n; }
 static int endswith(const char*s,const char*e){ int a=slen(s),b=slen(e); return a>=b&&!scmp(s+a-b,e); }
 static const u32 *item_icon(int n){ if(isdir(n)) return ic_folder; if(fs[n].kind==K_APP) return logo32; if(endswith(fs[n].name,".bas")) return ic_basdoc; return ic_doc; }
-static const char *item_kind(int n){ if(isdir(n)) return "folder"; if(fs[n].kind==K_APP) return "program"; if(endswith(fs[n].name,".bas")) return "BASIC"; return "document"; }
+static const char *item_kind(int n){ if(isdir(n)) return "folder"; if(fs[n].kind==K_APP) return "program"; if(endswith(fs[n].name,".bas")) return "BASIC"; if(endswith(fs[n].name,".pnt")) return "picture"; return "document"; }
 static int trash_full(void){ int it[NN]; return fold_items(trashdir,it)>0; }
 /* icon view: 88x50 cells; list view: 12-pixel rows below a header */
 static int fold_cols(struct win*w){ int c=(w->x1-w->x0-8)/88; return c<1?1:c; }
@@ -874,9 +881,9 @@ static void draw_calc(struct win*w){
   int x=w->x0+8,y=w->y0+26,k; char s[13]; int v=w->ent?w->b:w->a;
   frame(x,y,w->x1-7,y+18); if(v<0){ s[0]='-'; num_str(-v,s+1); } else num_str(v,s);
   ptext(FS,w->x1-12-ptw(FS,s),y+3,s,W,0);
-  for(k=0;k<16;k++){ int bx=x+(k%4)*24, by=y+24+(k/4)*20; char c[2]={calc_keys[k],0}; frame(bx,by,bx+22,by+18);
+  for(k=0;k<16;k++){ int bx=x+(k%4)*24, by=y+24+(k/4)*20; frame(bx,by,bx+22,by+18);
     rect(bx,by,bx+1,by+1,P_WHITE); rect(bx+21,by,bx+22,by+1,P_WHITE); rect(bx,by+17,bx+1,by+18,P_WHITE); rect(bx+21,by+17,bx+22,by+18,P_WHITE);
-    pctr(FS,bx+11,by+3,c); } }
+    pchar(FS,bx+8,by+3,calc_keys[k]); } }
 
 /* Alarm Clock */
 static void draw_clockwin(struct win*w){
@@ -981,6 +988,7 @@ static void open_item(int n){
   if(isdir(n)){ open_folder(n); return; }
   if(fs[n].kind==K_APP){ scpy(injbuf,fs[n].name,64); inject=injbuf; term_show(); return; }
   if(endswith(fs[n].name,".bas")){ path_of(n,p); scpy(injbuf,"basic ",64); scpy(injbuf+6,p,58); inject=injbuf; term_show(); return; }
+  if(endswith(fs[n].name,".pnt")){ path_of(n,p); scpy(injbuf,"paint ",64); scpy(injbuf+6,p,58); inject=injbuf; term_show(); return; }
   open_text(n,0); }
 static void open_da(int kind){
   int i=find_win(kind,-1); if(i>=0){ win_raise(i); return; }
@@ -1116,8 +1124,11 @@ static void shutdown(void){
 /* menus: "(" = disabled, "-" = separator, "|K" = command-K shortcut */
 #define NM 5
 static const char *mt[NM]={"","File","Edit","View","Special"};
-static short mtx[NM], mtw[NM];                 /* where each title is, its width */
-static void menu_layout(void){ int m,x=38; mtx[0]=8; mtw[0]=16; for(m=1;m<NM;m++){ mtx[m]=x; mtw[m]=ptw(FS,mt[m]); x+=mtw[m]+20; } }
+/* the menu bar shows the Finder's menus, or a running app's (API menubar) */
+static const char *const *bar_t; static const char *const *const *bar_i; static int bar_n, bar_app;
+static short mtx[8], mtw[8];                   /* where each title is, its width */
+static void menu_layout(void){ int m,x=38; for(m=0;m<bar_n;m++){ if(!m&&!bar_app){ mtx[0]=8; mtw[0]=16; continue; }
+    mtx[m]=x; mtw[m]=ptw(FS,bar_t[m]); x+=mtw[m]+20; } }
 static const char *mi[NM][10]={
   {"About Minux84...","-","Calculator","Note Pad","Alarm Clock","Puzzle","Control Panel",0},
   {"Open|O","Close|W","Save|S","-","New Folder|N","Duplicate|D","Get Info|I","-","Terminal|T",0},
@@ -1127,7 +1138,7 @@ static const char *mi[NM][10]={
 static void draw_menubar(void){
   rect(0,0,W,19,P_WHITE); rect(0,19,W,20,P_BLACK); int r,m;
   for(r=0;r<16;r++){ scr[((2+r)<<6)+1]=logo16[r]>>8; scr[((2+r)<<6)+2]=logo16[r]&0xFF; }
-  for(m=1;m<NM;m++) ptext(FS,mtx[m],4,mt[m],W,0);
+  for(m=bar_app?0:1;m<bar_n;m++) ptext(FS,mtx[m],4,bar_t[m],W,0);
 }
 static void draw_clock(void){ char b[20]; date_str(TIMEG,b); b[16]=0; rect(456,2,506,18,P_WHITE); ptext(FS,506-ptw(FS,b+11),4,b+11,W,0); }
 static void new_folder(int i){
@@ -1248,18 +1259,23 @@ static int item_ok(int m,int i){ const char*s=mi[m][i]; if(s[0]=='-'||s[0]=='(')
     if(i==4) return (c=clip_node(0))>=0&&fs[c].size>0; return i==7||w->a!=w->b; }
   if(m==4&&i==1) return trash_full(); return 1; }
 /* an item's text without its marks; *key = its command key or 0 */
-static void item_text(const char*s,char*t,char*key){ int n=0; if(*s=='('||*s=='-') s++;
-  while(s[n]&&s[n]!='|'&&n<23){ t[n]=s[n]; n++; } t[n]=0; *key=s[n]=='|'?s[n+1]:0; }
+/* an item: "(" disabled, "!" checked, "-" a line, "|K" Command-K. Returns
+   1 (disabled) | 2 (checked); t = the text, key = the command key or 0 */
+static int item_text(const char*s,char*t,char*key){ int n=0,f=0;
+  for(;;s++){ if(*s=='('||*s=='-') f|=1; else if(*s=='!') f|=2; else break; }
+  while(s[n]&&s[n]!='|'&&n<23){ t[n]=s[n]; n++; } t[n]=0; *key=s[n]=='|'?s[n+1]:0; return f; }
 #define MIH 16                                   /* menu item height */
+static int ok_item(int m,int i){ char t[24],k; return bar_app?!(item_text(bar_i[m][i],t,&k)&1):item_ok(m,i); }
 static void draw_item(int m,int i,int x0,int x1,int y){
-  char t[24],k; item_text(mi[m][i],t,&k); ptext(FS,x0+14,y+2,t,W,0);
-  if(k){ char c[3]={127,k,0}; ptext(FS,x1-32,y+2,c,W,0); }
-  int f=front(); if(m==3&&f>=0&&wins[f].kind==WK_FOLDER&&wins[f].view==i){ char c[2]={(char)128,0}; ptext(FS,x0+2,y+2,c,W,0); }
-  if(!item_ok(m,i)) dimr(x0+1,y,x1-1,y+MIH); }
+  char t[24],k; int fl=item_text(bar_i[m][i],t,&k); ptext(FS,x0+14,y+2,t,W,0);
+  if(k) pchar(FS,pchar(FS,x1-32,y+2,127),y+2,k);
+  int f=front(); if(fl&2||(!bar_app&&m==3&&f>=0&&wins[f].kind==WK_FOLDER&&wins[f].view==i))pchar(FS,x0+2,y+2,(char)128);
+  if(!ok_item(m,i)) dimr(x0+1,y,x1-1,y+MIH); }
 static void title_inv(int m){ inv(mtx[m]-7,1,mtx[m]+mtw[m]+7,19); }
-static void do_menu(int m){
-  int n=0,i,wd=0,hk=0; while(n<9&&mi[m][n])n++;
-  for(i=0;i<n;i++){ char t[24],k; item_text(mi[m][i],t,&k); int w=ptw(FS,t); if(w>wd)wd=w; if(k)hk=1; }
+/* pull down menu m until the button goes up: the chosen item or -1 */
+static int menu_pick(int m){
+  const char*const*mi_m=bar_i[m]; int n=0,i,wd=0,hk=0; while(n<9&&mi_m[n])n++;
+  for(i=0;i<n;i++){ char t[24],k; item_text(mi_m[i],t,&k); int w=ptw(FS,t); if(w>wd)wd=w; if(k)hk=1; }
   int x0=mtx[m]-7, x1=x0+wd+(hk?62:30), y0=20, h=n*MIH;
   if(x1>W-4){ x0-=x1-(W-4); x1=W-4; }
   mhide(); tcursor(0);
@@ -1267,12 +1283,12 @@ static void do_menu(int m){
   save_rect(x0>>3,y0,((x1+1)>>3)-(x0>>3)+1,h+2);
   rect(x0,y0,x1,y0+h,P_WHITE); frame(x0,y0-1,x1,y0+h);
   rect(x1,y0+1,x1+1,y0+h+1,P_BLACK); rect(x0+1,y0+h,x1+1,y0+h+1,P_BLACK);   /* shadow */
-  for(i=0;i<n;i++){ int y=y0+i*MIH; if(mi[m][i][0]=='-') rect(x0+1,y+7,x1-1,y+8,P_GRAY); else draw_item(m,i,x0,x1,y); }
+  for(i=0;i<n;i++){ int y=y0+i*MIH; if(mi_m[i][0]=='-') rect(x0+1,y+7,x1-1,y+8,P_GRAY); else draw_item(m,i,x0,x1,y); }
   mshow();
   int sel=-1; Event e;
   for(;;){
     hw_poll(); int x=MOUSEH,y=MOUSEV, ns=-1;
-    if(x>=x0&&x<x1&&y>=y0&&y<y0+h){ ns=(y-y0)/MIH; if(!item_ok(m,ns)) ns=-1; }
+    if(x>=x0&&x<x1&&y>=y0&&y<y0+h){ ns=(y-y0)/MIH; if(!ok_item(m,ns)) ns=-1; }
     if(ns!=sel||x!=mx||y!=my){ mhide();
       if(sel>=0) inv(x0+1,y0+sel*MIH,x1-1,y0+(sel+1)*MIH);
       sel=ns; if(sel>=0) inv(x0+1,y0+sel*MIH,x1-1,y0+(sel+1)*MIH); mshow(); }
@@ -1281,8 +1297,16 @@ static void do_menu(int m){
   }
   if(sel>=0){ int k; for(k=0;k<3;k++){ u32 t=TICKS+3; mhide(); inv(x0+1,y0+sel*MIH,x1-1,y0+(sel+1)*MIH); mshow(); while(TICKS<t) hw_poll(); } }  /* blink */
   mhide(); restore_rect(); title_inv(m); mshow();
-  if(sel>=0) menu_action(m,sel);
+  return sel;
 }
+static const char *const *const kmi[NM]={mi[0],mi[1],mi[2],mi[3],mi[4]};
+static void finder_menus(void){ bar_t=mt; bar_i=kmi; bar_n=NM; bar_app=0; menu_layout(); }
+static int title_at(int x){ int m; for(m=bar_n-1;m>=0;m--) if(x>=mtx[m]-7){ if(x<mtx[m]+mtw[m]+7) return m; break; } return -1; }
+static void do_menu(int m){ int sel=menu_pick(m); if(sel>=0) menu_action(m,sel); }
+/* API: an app's own menus (titles and item lists end with a null pointer) */
+static void a_menubar(const char*const*titles,const char*const*const*items){
+  bar_t=titles; bar_i=items; for(bar_n=0;bar_n<8&&titles[bar_n];bar_n++); bar_app=1; menu_layout(); mhide(); draw_menubar(); mshow(); }
+static int a_menuselect(int x,int y){ int m=y<20&&bar_app?title_at(x):-1, i; if(m<0) return -1; i=menu_pick(m); return i<0?-1:(m<<8)|i; }
 static int shortcut(char k){ int m,i; if(k>='a'&&k<='z') k-=32; if(ren_node>=0) rename_done();
   for(m=0;m<NM;m++) for(i=0;mi[m][i];i++){ const char*s=mi[m][i]; int n=slen(s); if(n>2&&s[n-2]=='|'&&s[n-1]==k&&item_ok(m,i)){ menu_action(m,i); return 1; } }
   return 0; }
@@ -1314,7 +1338,7 @@ static void content_click(int i,int x,int y){
   if(w->kind==WK_CTRL){ int k=(x-(w->x0+16))/44; if(x>=w->x0+16&&k<4&&y>=w->y0+42&&y<w->y0+66){ desk_pat=k; fsh->deskpat=k; fs_dirty=1; redraw_all(); } return; } }
 static void click(int x,int y){
   if(ren_node>=0) rename_done();
-  if(y<20){ int m; for(m=NM-1;m>=0;m--) if(x>=mtx[m]-7){ if(x<mtx[m]+mtw[m]+7) do_menu(m); return; } return; }
+  if(y<20){ int m=title_at(x); if(m>=0) do_menu(m); return; }
   int i=win_at(x,y);
   if(i<0){ int k=desk_hit(x,y);
     if(k!=dsel){ dsel=k; desk_refresh(); }
@@ -1385,7 +1409,7 @@ int main(void){
       fseek(f,host_aoff,0); if(fread(store,1,sizeof store,f)){} fseek(f,host_doff,0); if(fread(hostdata,1,sizeof hostdata,f)){} fclose(f); appstore=store; } }
   atexit(host_shot); if(getenv("M84MOUSE")){ hmh=atoi(getenv("M84MOUSE")); hmv=hmh/2; }
 #endif
-  menu_layout();
+  finder_menus();
   setstep(0x4003); splash(); setstep(0x4004); fs_mount(); apps_init(); desk_pat=fsh->deskpat&3;
   setstep(0x4005); term_win=win_open(WK_TERM,24,32,415,261,"Terminal"); redraw_all(); setstep(0x4006);
   kputs("Minux84 0.4.0-alpha  tty1\nWelcome! Type 'help' for a list of commands.\n\n");

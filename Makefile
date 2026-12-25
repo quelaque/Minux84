@@ -7,7 +7,7 @@ CFLAGS  = -m68000 -Os -ffreestanding -fno-builtin -nostdlib -fno-pic -fomit-fram
           -fno-store-merging -fdisable-tree-bswap -fno-tree-loop-distribute-patterns -Wall -Wno-misleading-indentation -Wno-unused-function -Isdk/include
 LDFLAGS = -Wl,-q -Wl,--no-dynamic-linker -static
 B    = build
-APPS = basic hello sketch
+APPS = basic hello paint sketch
 
 all: $(B)/minux84.dsk
 

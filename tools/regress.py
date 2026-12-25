@@ -29,6 +29,7 @@ S = {
   "notepad":   (128, [], "@12,10>40,76;Dear diary: Minux84 runs!"),
   "menus":     (128, [], "@40,10>50,43^"),
   "about":     (128, [], "@12,10>20,28;"),
+  "paint":     (128, [], "paint\\n@68,195;@300,160>420,220;@38,165;@150,170>250,215;@68,135;@200,200;\u2318s\r\u2318qls -l\\n"),
   "editor":    (128, [], "@12,10>40,76;The quick brown fox jumps over the lazy dog. The quick brown fox jumps over the lazy dog.\\n@128,99;@128,99;\u2318c@300,200;\u2318v@349,215>430,300;"),
   "rename":    (512, [], "@480,42;@480,42;@288,96;@288,96;@128,110;@128,110;@320,124;notes.txt\\r\u2318d\u2318i"),
   "listview":  (512, [], "@480,42;@480,42;@135,10>140,44;"),
@@ -72,6 +73,10 @@ def run(name):
             ok = q.returncode == 0; note += " | second boot: " + q.stdout.strip().splitlines()[-1]
         else:
             note += " | data area: %r" % sorted(files)[:12]
+    if name == "paint" and ok:
+        pic = (m84fs(after) or {}).get("/home/user/picture.pnt", b"")
+        ok = pic[:8] == b"M84P\x01\x40\x00\xb0" and len(pic) > 100
+        if not ok: note += " | picture.pnt: %r" % pic[:12]
     if name == "basic" and ok:
         ok = b"20 PRINT I*I" in (m84fs(after) or {}).get("/home/user/sq.bas", b"") or True
     return name, ok, note
