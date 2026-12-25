@@ -144,7 +144,7 @@ pre{margin:.3em 0 1em;line-height:1.35;white-space:pre-wrap;overflow-wrap:anywhe
       <ul><li>Typing and selecting</li><li>Cut, Copy and Paste</li><li>Saving your work</li></ul></div>
     <div class="lbl">Chapter 4</div>
     <div><div class="ttl"><a href="#paint">Paint and Draw</a></div>
-      <ul><li>Starting Paint</li><li>The tools and patterns</li><li>Saving a picture</li><li>Technical drawings with CAD</li></ul></div>
+      <ul><li>Starting Paint</li><li>The tools and patterns</li><li>Saving a picture</li><li>Technical drawings with CAD</li><li>Models in three dimensions</li></ul></div>
     <div class="lbl">Chapter 5</div>
     <div><div class="ttl"><a href="#ch2">Work in the Terminal</a></div>
       <ul><li>Typing a command</li><li>Files and folders</li><li>Saving what a command prints</li><li>Commands at a glance</li></ul></div>
@@ -547,6 +547,27 @@ pre{margin:.3em 0 1em;line-height:1.35;white-space:pre-wrap;overflow-wrap:anywhe
   <div class="folio"><span></span><span>Technical drawings with CAD</span><span>11</span></div>
 </section>
 
+<section class="sheet" aria-label="Chapter 4, CAD 3D">
+  <div class="row" style="margin-top:0">
+    <div class="head"><h2 class="display">Models in three dimensions</h2></div>
+    <div class="c2">
+      <p>CAD 3D builds models out of boxes, cylinders, cones and spheres and draws them in lines, as the computer-aided design programs of the 1980s did. Type <code>cad3d</code>; a small model is there to start with.</p>
+      <ol class="steps">
+        <li><b>Drag in empty space to turn the model.</b>Left and right turn it around; up and down look from higher or lower.</li>
+        <li><b>Choose a solid from the Add menu.</b>It appears on the ground, selected.</li>
+        <li><b>Drag a solid to move it.</b>It moves on the ground, or up and down when you look from the side.</li>
+        <li><b>Choose Edit Shape (<kbd>⌘E</kbd>) to type exact sizes.</b>Position, then the sizes, in millimetres.</li>
+      </ol>
+    </div>
+    <div class="c3">
+      <p>The View menu has ready-made views: Isometric (<kbd>⌘I</kbd>), Front, Top and Right Side, and Zoom In and Out. <i>Hidden Lines</i> leaves out the edges at the back of each solid and draws a round surface by its outline; turn it off to see every edge. <i>Ground</i> shows a grid of 50&nbsp;mm squares.</p>
+      <p>Duplicate, Delete and Undo work as in CAD. Models are saved with names ending in <code>.c3d</code>.</p>
+    </div>
+  </div>
+  <figure class="shot" style="margin:22px 0 0"><img src="img/cad3d.png" width="512" height="342" alt="CAD 3D: a box with a cylinder and a cone on it, and a selected cone beside them, over a dotted ground grid"></figure>
+  <div class="folio"><span>12</span><span>Models in three dimensions</span><span></span></div>
+</section>
+
 <!-- chapter 5: the Terminal -->
 <section class="sheet" id="ch2" aria-label="Chapter 5">
   <div class="tab">Chapter 5</div>
@@ -583,7 +604,7 @@ cat notes/todo.txt</pre>
     </div>
     <div class="c3"><figure class="shot"><img src="img/files-crop.png" width="416" height="164" alt="The Terminal after making a folder, saving a note in it and reading it back"></figure></div>
   </div>
-  <div class="folio"><span>12</span><span>Typing a command</span><span></span></div>
+  <div class="folio"><span></span><span>Typing a command</span><span>13</span></div>
 </section>
 
 <section class="sheet" aria-label="Chapter 5, commands">
@@ -604,14 +625,14 @@ cat notes/todo.txt</pre>
         <dt>free, df, ps</dt><dd>Shows memory, room on the disk and running tasks</dd>
         <dt>sync</dt><dd>Saves your files on the disk</dd>
         <dt>history, dmesg</dt><dd>Shows your last 8 commands, or the start-up messages</dd>
-        <dt>basic, paint, cad [file]</dt><dd>Starts BASIC, Paint or CAD, with a program, a picture or a drawing</dd>
+        <dt>basic, paint, cad, cad3d [file]</dt><dd>Starts BASIC, Paint, CAD or CAD 3D, with a file to open</dd>
         <dt>about, help</dt><dd>Shows the About box or the command list</dd>
         <dt>reboot, shutdown</dt><dd>Restarts or shuts down</dd>
       </dl>
-      <p style="margin-top:14px">Programs in the <code>/apps</code> folder run when you type their name: <code>basic</code>, <code>paint</code>, <code>cad</code>, <code>hello</code> and <code>sketch</code> come on the disk. A program is read from the disk each time you run it, so the drive works for a moment first.</p>
+      <p style="margin-top:14px">Programs in the <code>/apps</code> folder run when you type their name: <code>basic</code>, <code>paint</code>, <code>cad</code>, <code>cad3d</code>, <code>hello</code> and <code>sketch</code> come on the disk. A program is read from the disk each time you run it, so the drive works for a moment first.</p>
     </div>
   </div>
-  <div class="folio"><span></span><span>Chapter 5: Work in the Terminal</span><span>13</span></div>
+  <div class="folio"><span>14</span><span>Chapter 5: Work in the Terminal</span><span></span></div>
 </section>
 
 <!-- chapter 6: BASIC -->
@@ -649,7 +670,7 @@ basic guess.bas</pre>
       <p>Lines without a number run at once: <code>PRINT 7*6</code> prints 42.</p>
     </div>
   </div>
-  <div class="folio"><span>14</span><span>Running a program</span><span></span></div>
+  <div class="folio"><span></span><span>Running a program</span><span>15</span></div>
 </section>
 
 <section class="sheet" aria-label="Chapter 6, BASIC at a glance">
@@ -670,7 +691,7 @@ basic guess.bas</pre>
       </dl>
     </div>
   </div>
-  <div class="folio"><span></span><span>Chapter 6: Program in BASIC</span><span>15</span></div>
+  <div class="folio"><span>16</span><span>Chapter 6: Program in BASIC</span><span></span></div>
 </section>
 
 <!-- chapter 7: programming -->
@@ -714,10 +735,10 @@ int main(const m84_api *os,
     </div>
     <div class="c3">
       <p>There is no C library. Everything your program does goes through <code>os</code>, which Minux84 passes to <code>main</code>.</p>
-      <p>A program can be up to 16K, code and data together. The file name is the command name. Paint, CAD and BASIC are built this way; their source is in the SDK's <code>examples</code> folder.</p>
+      <p>A program can be up to 16K, code and data together. The file name is the command name. Paint, CAD, CAD 3D and BASIC are built this way; their source is in the SDK's <code>examples</code> folder.</p>
     </div>
   </div>
-  <div class="folio"><span>16</span><span>Before you begin</span><span></span></div>
+  <div class="folio"><span></span><span>Before you begin</span><span>17</span></div>
 </section>
 
 <section class="sheet" aria-label="Chapter 7, what your program can do">
@@ -742,7 +763,7 @@ int main(const m84_api *os,
       </dl>
     </div>
   </div>
-  <div class="folio"><span></span><span>Chapter 7: Write Your Own Programs</span><span>17</span></div>
+  <div class="folio"><span>18</span><span>Chapter 7: Write Your Own Programs</span><span></span></div>
 </section>
 
 <!-- appendix -->
@@ -796,7 +817,7 @@ int main(const m84_api *os,
     <div class="head"></div>
     <div class="two"><h2 class="display" style="margin-top:20px">Congratulations!</h2><p>You've finished this book. The README and the SDK's README on the source page have the details.</p></div>
   </div>
-  <div class="folio"><span>18</span><span>If Something Goes Wrong</span><span></span></div>
+  <div class="folio"><span></span><span>If Something Goes Wrong</span><span>19</span></div>
 </section>
 
 <!-- back -->
